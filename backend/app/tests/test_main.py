@@ -5,7 +5,7 @@ from beanie import PydanticObjectId
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_optional_user
 from app.main import app
 from app.models.user import User
 
@@ -1115,3 +1115,50 @@ def test_owner_pin_sets_exact_location_nearby_places_and_university_distance():
         assert removed.status_code == 200, removed.text
         assert removed.json()["pin"] is None and removed.json()["location"] is None
         assert removed.json()["is_verified"] is False  # a moved or removed pin is checked again
+
+
+def test_owner_and_admin_can_preview_an_unpublished_listing():
+    with TestClient(app) as client:
+        owner_token = _register(client, "owner", "Preview Owner")
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        created = client.post("/api/v1/listings", json={
+            "title": "Preview me first",
+            "description": "A listing that is still waiting for admin review.",
+            "accommodation_type": "room",
+            "rent_per_month": 15000,
+            "address": "1 Test Road, Lahore",
+            "area": "Gulberg",
+            "rooms": [{"name": "Room 1", "seat_count": 1}],
+        }, headers=owner)
+        listing_id = created.json()["id"]
+        path = f"/api/v1/listings/{listing_id}"
+
+        assert client.get(path).status_code == 404
+        assert client.get(path, headers={"Authorization": "Bearer not-a-real-token"}).status_code == 404
+        other_owner = {"Authorization": f"Bearer {_register(client, 'owner', 'Other Owner')}"}
+        assert client.get(path, headers=other_owner).status_code == 404
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Curious Student')}"}
+        assert client.get(path, headers=student).status_code == 404
+
+        preview = client.get(path, headers=owner)
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["is_verified"] is False
+        assert preview.json()["location"] is not None
+
+        admin = User(
+            id=PydanticObjectId(), full_name="Test Admin", email=f"admin.{uuid4()}@example.com",
+            password_hash="unused", role="admin",
+        )
+        app.dependency_overrides[get_optional_user] = lambda: admin
+        try:
+            assert client.get(path).status_code == 200
+        finally:
+            app.dependency_overrides.pop(get_optional_user, None)
+
+        # Booking still needs a published listing, even for someone who can preview it.
+        booking = client.post(
+            "/api/v1/bookings",
+            json={"listing_id": listing_id, "move_in_date": date.today().isoformat(), "duration_months": 1},
+            headers=student,
+        )
+        assert booking.status_code == 404

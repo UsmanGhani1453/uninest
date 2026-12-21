@@ -195,7 +195,8 @@ export const api = {
     request<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } }),
   listings: (filters: URLSearchParams = new URLSearchParams()) =>
     request<Listing[]>(`/listings${filters.size ? `?${filters.toString()}` : ''}`),
-  listing: (id: string) => request<Listing>(`/listings/${encodeURIComponent(id)}`),
+  /** With the owner's or an admin's token, an unpublished listing opens too, as a preview. */
+  listing: (id: string, token?: string) => request<Listing>(`/listings/${encodeURIComponent(id)}`, { token }),
   listingReviews: (id: string) => request<Review[]>(`/reviews/listing/${encodeURIComponent(id)}`),
   createReview: (token: string, data: { booking_id: string; rating: number; comment: string }) =>
     request<Review>('/reviews', { method: 'POST', token, body: data }),

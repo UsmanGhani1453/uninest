@@ -11,6 +11,12 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Owners can preview their listing — 2026-12-21
+
+- Owners can open their own listing's page while it's under review, has changes requested or is marked unavailable, from a new Preview button on their dashboard. Admins can preview any listing from the review page.
+- A banner explains why students can't see the listing yet, including the admin's note when changes were requested; booking stays closed in a preview.
+- API: `GET /listings/{id}` accepts an optional sign-in; other visitors still get 404 for unpublished listings.
+
 ## Owners can pin their building — 2026-12-21
 
 - The listing form has an optional "Pin your building" map: click to drop a pin, drag to adjust, or use the device's current location. Pins must be inside Lahore.

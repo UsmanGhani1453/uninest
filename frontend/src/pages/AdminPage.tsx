@@ -10,7 +10,7 @@ import { messageOf, money } from '../format'
 import { useReload } from '../use-reload'
 
 export function AdminPage({ session }: { session: Session }) {
-  const { setLoading, showError, showNotice, clearError } = useApp()
+  const { setLoading, showError, showNotice, clearError, openListing } = useApp()
   const [pendingListings, setPendingListings] = useState<Listing[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
   const [reloadKey, reload] = useReload()
@@ -91,6 +91,7 @@ export function AdminPage({ session }: { session: Session }) {
             <div className="admin-review-actions">
               <button className="button button-primary" onClick={() => void reviewListing(listing, 'verify')}><Icon name="check" size={16} /> Verify listing</button>
               <button className="button button-secondary reject-button" onClick={() => void reviewListing(listing, 'reject')}>Request changes</button>
+              <button className="text-button" onClick={() => openListing(listing)}>Preview page</button>
             </div>
           </article>
         ))}</div>}

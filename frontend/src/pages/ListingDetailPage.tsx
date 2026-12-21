@@ -12,6 +12,25 @@ import { localDateString, messageOf, money, plural } from '../format'
 // The map library is large, so it loads only when a map is shown.
 const ListingMap = lazy(() => import('../components/ListingMap'))
 
+type PreviewStatus = { tone: 'live' | 'pending' | 'hidden'; title: string; text: string }
+
+/** Why an owner's or admin's view of a listing differs from what students see. */
+function previewStatus(listing: Listing, isPublic: boolean): PreviewStatus {
+  if (listing.is_rejected) {
+    return { tone: 'hidden', title: 'Changes requested', text: 'Students can’t see this listing. Edit it on your dashboard to send it for review again.' }
+  }
+  if (!listing.is_verified) {
+    return { tone: 'pending', title: 'Preview: under review', text: 'This is how students will see your listing. It goes public once an admin approves it.' }
+  }
+  if (!listing.is_available) {
+    return { tone: 'hidden', title: 'Marked unavailable', text: 'Students can’t find or request this listing. Mark it available on your dashboard to show it again.' }
+  }
+  if (!isPublic) {
+    return { tone: 'hidden', title: 'Not public yet', text: 'Add rooms and seat counts so students can request a seat.' }
+  }
+  return { tone: 'live', title: 'Your listing is live', text: 'This is the page students see.' }
+}
+
 /**
  * `initialListing` is the listing clicked in search results. Opened from a URL there is none,
  * so the page fetches it. Render with `key={listingId}` so each listing starts fresh.
@@ -24,7 +43,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
   useEffect(() => {
     if (listing) return
     let active = true
-    api.listing(listingId)
+    api.listing(listingId, session?.token)
       .then((result) => { if (active) setListing(result) })
       .catch((error) => {
         if (!active) return
@@ -36,7 +55,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
     return () => {
       active = false
     }
-  }, [listing, listingId, showError])
+  }, [listing, listingId, session?.token, showError])
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -71,15 +90,32 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
   }
 
   const roomCount = listing.rooms?.length ?? listing.bedrooms
+  const isPublic = listing.is_verified && !listing.is_rejected && listing.is_available && listing.rooms?.length > 0
+  const isOwner = session?.user.role === 'owner' && session.user.id === listing.owner_id
+  const isAdmin = session?.user.role === 'admin'
+  // Owners and admins see how the page looks to students, with a note on why it isn't public yet.
+  const preview = isOwner || isAdmin ? previewStatus(listing, isPublic) : null
   const location = listing.location
 
   return (
     <section className="content-section detail-section">
-      <button className="back-link" onClick={() => goTo('browse')}><Icon name="arrowLeft" size={16} /> Back to places</button>
+      {preview
+        ? <button className="back-link" onClick={() => goTo(isOwner ? 'owner' : 'admin')}><Icon name="arrowLeft" size={16} /> {isOwner ? 'Back to dashboard' : 'Back to listing review'}</button>
+        : <button className="back-link" onClick={() => goTo('browse')}><Icon name="arrowLeft" size={16} /> Back to places</button>}
+      {preview && (
+        <div className={`preview-banner preview-${preview.tone}`} role="status">
+          <Icon name={preview.tone === 'live' ? 'check' : 'shield'} size={20} />
+          <div>
+            <strong>{preview.title}</strong>
+            <p>{preview.text}</p>
+            {listing.is_rejected && listing.verification_note && <p className="preview-note">Admin note: {listing.verification_note}</p>}
+          </div>
+        </div>
+      )}
       <div className="detail-heading">
         <h1>{listing.title}</h1>
         <p className="detail-subtitle">
-          <span className="verified-inline"><Icon name="shield" size={16} /> Verified</span>
+          {listing.is_verified && <span className="verified-inline"><Icon name="shield" size={16} /> Verified</span>}
           <a className="rating-link" href="#reviews" onClick={(event) => { event.preventDefault(); document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }) }}><RatingBadge listing={listing} long /></a>
           <span><Icon name="pin" size={16} /> {listing.address}, {listing.area}, {listing.city}</span>
         </p>
@@ -117,7 +153,9 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
         <aside className="booking-card" id="booking-card">
           <p className="booking-card-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
           {listing.security_deposit > 0 && <p className="booking-card-deposit">{money(listing.security_deposit)} security deposit</p>}
-          {session?.user.role === 'student'
+          {preview
+            ? <p className="sign-in-prompt">{isPublic ? 'Students request seats here.' : 'Students will request seats here once the listing is public.'}</p>
+            : session?.user.role === 'student'
             ? <form className="stacked-form" onSubmit={submitBooking}>
               <div className="form-row">
                 <label>Move-in date<input name="move_in_date" type="date" min={localDateString()} required /></label>
@@ -132,10 +170,10 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved.</p>
         </aside>
       </div>
-      <div className="mobile-booking-bar">
+      {!preview && <div className="mobile-booking-bar">
         <p><strong>{money(listing.rent_per_month)}</strong><span>per seat / month</span></p>
         <button className="button button-primary" onClick={() => document.getElementById('booking-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Request a seat</button>
-      </div>
+      </div>}
     </section>
   )
 }

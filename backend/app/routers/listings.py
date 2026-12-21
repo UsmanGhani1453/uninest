@@ -3,7 +3,7 @@ import re
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from beanie import PydanticObjectId
 from app.core.config import settings
-from app.core.dependencies import require_roles
+from app.core.dependencies import get_optional_user, require_roles
 from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
 from app.models.user import User
@@ -132,11 +132,16 @@ async def upload_listing_image(
 
 
 @router.get("/{listing_id}", response_model=ListingResponse)
-async def get_listing(listing_id: str):
+async def get_listing(listing_id: str, user: User | None = Depends(get_optional_user)):
+    """A public listing; its owner and admins can also open it while it's unpublished, to preview it."""
     if not PydanticObjectId.is_valid(listing_id):
         raise HTTPException(status_code=404, detail="Listing not found")
     item = await Listing.get(listing_id)
-    if not item or not item.is_verified or item.is_rejected or not item.is_available or not item.rooms:
+    if not item:
+        raise HTTPException(status_code=404, detail="Listing not found")
+    public = item.is_verified and not item.is_rejected and item.is_available and bool(item.rooms)
+    can_preview = user is not None and (user.role == "admin" or (user.role == "owner" and item.owner_id == str(user.id)))
+    if not public and not can_preview:
         raise HTTPException(status_code=404, detail="Listing not found")
     (response,) = await to_responses([item])
     return response

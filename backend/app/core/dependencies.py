@@ -8,6 +8,8 @@ from app.models.user import User
 
 # Swagger's "Authorize" dialog posts a form to tokenUrl, so it points at the form-based /auth/token.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_PREFIX}/auth/token")
+# For public pages that show more to some signed-in users; a missing or bad token just means "signed out".
+optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_PREFIX}/auth/token", auto_error=False)
 
 
 async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
@@ -27,6 +29,15 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     if not user or not user.is_active:
         raise credentials_error
     return user
+
+
+async def get_optional_user(token: str | None = Depends(optional_oauth2_scheme)) -> User | None:
+    if not token:
+        return None
+    try:
+        return await get_current_user(token)
+    except HTTPException:
+        return None
 
 
 def require_roles(*roles: str):

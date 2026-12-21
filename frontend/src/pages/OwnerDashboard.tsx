@@ -20,7 +20,7 @@ type OwnerDashboardProps = {
 }
 
 export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboardProps) {
-  const { setLoading, showError, showNotice, clearError } = useApp()
+  const { setLoading, showError, showNotice, clearError, openListing } = useApp()
   const [listings, setListings] = useState<Listing[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
   const [reloadKey, reload] = useReload()
@@ -89,6 +89,7 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
                     {listing.verification_note && <small className="review-note">Admin note: {listing.verification_note}</small>}
                   </div>
                   <div className="manage-actions">
+                    <button className="text-button" onClick={() => openListing(listing)}>{listing.is_verified && listing.is_available ? 'View' : 'Preview'}</button>
                     <button className="text-button" onClick={() => startEditing(listing)}>Edit</button>
                     <button className="text-button" onClick={() => void toggleAvailability(listing)}>{listing.is_available ? 'Mark unavailable' : 'Mark available'}</button>
                   </div>

@@ -1828,6 +1828,54 @@ p.sign-in-prompt,
   margin: 0;
 }
 
+/* ---------- Listing preview ---------- */
+
+.preview-banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 12px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid;
+  border-radius: var(--radius);
+}
+
+.preview-banner > .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.preview-banner p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+}
+
+.preview-banner .preview-note {
+  color: var(--text);
+}
+
+.preview-pending {
+  border-color: #f3d27a;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.preview-hidden {
+  border-color: #f4b9b2;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.preview-live {
+  border-color: #a8dcbf;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.preview-banner strong {
+  color: var(--text);
+}
+
 /* ---------- Reviews ---------- */
 
 .listing-card-bottom {
