@@ -1411,6 +1411,34 @@
   font-size: 10px;
 }
 
+.booking-price {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.booking-price small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.booking-student {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.booking-student strong {
+  color: var(--ink);
+}
+
+.booking-student a {
+  color: inherit;
+}
+
 .booking-meta {
   display: flex;
   flex-wrap: wrap;

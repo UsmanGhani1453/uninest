@@ -66,6 +66,11 @@ export type Booking = {
   cancelled_by: string | null
   student_message: string | null
   created_at: string
+  listing_title: string | null
+  // Only sent to the listing owner and admins.
+  student_name?: string
+  student_email?: string
+  student_phone?: string | null
 }
 
 export type Notification = {

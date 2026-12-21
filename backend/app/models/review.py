@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from beanie import Document
 from pydantic import Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
 
 class Review(Document):
@@ -13,3 +14,7 @@ class Review(Document):
 
     class Settings:
         name = "reviews"
+        indexes = [
+            IndexModel([("booking_id", ASCENDING)], unique=True, name="one_review_per_booking"),
+            IndexModel([("listing_id", ASCENDING), ("created_at", DESCENDING)]),
+        ]

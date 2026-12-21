@@ -4,7 +4,7 @@ from typing import Iterable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from beanie import PydanticObjectId
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.core.config import settings
 from app.core.dependencies import get_current_user, require_roles
@@ -94,8 +94,13 @@ def room_has_available_seat(
     return any(seat_number not in occupied_seats for seat_number in range(1, room.seat_count + 1))
 
 
-def booking_dict(item: Booking) -> dict:
-    return {
+def booking_dict(
+    item: Booking,
+    listing: Listing | None = None,
+    student: User | None = None,
+) -> dict:
+    """Serialize a booking. Pass the student only for owner/admin views, which need contact details."""
+    data = {
         "id": str(item.id), "listing_id": item.listing_id, "student_id": item.student_id,
         "owner_id": item.owner_id, "move_in_date": item.move_in_date,
         "duration_months": item.duration_months, "monthly_rent_snapshot": item.monthly_rent_snapshot,
@@ -108,7 +113,36 @@ def booking_dict(item: Booking) -> dict:
         "cancelled_at": item.cancelled_at, "cancelled_by": item.cancelled_by,
         "student_message": item.student_message,
         "created_at": item.created_at,
+        "listing_title": listing.title if listing else None,
     }
+    if student is not None:
+        data["student_name"] = student.full_name
+        data["student_email"] = student.email
+        data["student_phone"] = student.phone
+    return data
+
+
+async def documents_by_id(model, ids: Iterable[str]) -> dict:
+    object_ids = [PydanticObjectId(value) for value in set(ids) if PydanticObjectId.is_valid(value)]
+    if not object_ids:
+        return {}
+    documents = await model.find({"_id": {"$in": object_ids}}).to_list()
+    return {str(document.id): document for document in documents}
+
+
+async def booking_dicts(items: list[Booking], include_student: bool) -> list[dict]:
+    listings = await documents_by_id(Listing, (item.listing_id for item in items))
+    students = (
+        await documents_by_id(User, (item.student_id for item in items)) if include_student else {}
+    )
+    return [
+        booking_dict(
+            item,
+            listings.get(item.listing_id),
+            students.get(item.student_id) if include_student else None,
+        )
+        for item in items
+    ]
 
 
 @router.post("", status_code=201)
@@ -133,6 +167,30 @@ async def create_booking(
         raise HTTPException(status_code=400, detail="You cannot book your own listing")
     if not listing.rooms:
         raise HTTPException(status_code=409, detail="This listing has no configured room seats yet.")
+
+    own_open_bookings = await Booking.find(
+        Booking.listing_id == str(listing.id),
+        Booking.student_id == str(user.id),
+        {"status": {"$in": ["pending", "approved"]}},
+    ).to_list()
+    if any(booking.status == "pending" for booking in own_open_bookings):
+        raise HTTPException(
+            status_code=409,
+            detail="You already have a pending request for this listing.",
+        )
+    if any(
+        stays_overlap(
+            payload.move_in_date,
+            payload.duration_months,
+            booking.move_in_date,
+            booking.duration_months,
+        )
+        for booking in own_open_bookings
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="You already have an approved booking here for overlapping dates.",
+        )
 
     approved_bookings = await Booking.find(
         Booking.listing_id == str(listing.id),
@@ -174,25 +232,31 @@ async def create_booking(
                     message,
                     mongo_session,
                 )
+    except DuplicateKeyError as error:
+        # The partial unique index catches a second request sent at the same moment.
+        raise HTTPException(
+            status_code=409,
+            detail="You already have a pending request for this listing.",
+        ) from error
     except PyMongoError as error:
         raise HTTPException(
             status_code=503,
             detail="Could not save this booking request and its notifications. Please retry.",
         ) from error
-    return booking_dict(item)
+    return booking_dict(item, listing)
 
 
 @router.get("/mine")
 async def my_bookings(user: User = Depends(require_roles("student"))):
     items = await Booking.find(Booking.student_id == str(user.id)).sort(-Booking.created_at).to_list()
-    return [booking_dict(x) for x in items]
+    return await booking_dicts(items, include_student=False)
 
 
 @router.get("/owner")
 async def owner_bookings(user: User = Depends(require_roles("owner", "admin"))):
     query = {} if user.role == "admin" else {"owner_id": str(user.id)}
     items = await Booking.find(query).sort(-Booking.created_at).to_list()
-    return [booking_dict(x) for x in items]
+    return await booking_dicts(items, include_student=True)
 
 
 @router.patch("/{booking_id}/status")
@@ -381,4 +445,5 @@ async def update_booking_status(
             status_code=503,
             detail="Could not confirm this booking because availability changed. Please retry.",
         ) from error
-    return booking_dict(item)
+    (result,) = await booking_dicts([item], include_student=not is_student)
+    return result

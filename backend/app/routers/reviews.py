@@ -1,4 +1,7 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
+from pymongo.errors import DuplicateKeyError
 from beanie import PydanticObjectId
 from app.core.dependencies import require_roles
 from app.models.booking import Booking
@@ -17,13 +20,18 @@ async def create_review(payload: ReviewCreate, user: User = Depends(require_role
     booking = await Booking.get(payload.booking_id)
     if not booking or booking.student_id != str(user.id) or booking.status != "approved":
         raise HTTPException(status_code=403, detail="Only students with approved bookings can review")
+    if booking.move_in_date > date.today():
+        raise HTTPException(status_code=403, detail="You can review this place after your move-in date")
     if await Review.find_one(Review.booking_id == str(booking.id)):
         raise HTTPException(status_code=409, detail="This booking already has a review")
     review = Review(
         listing_id=booking.listing_id, student_id=str(user.id),
         booking_id=str(booking.id), rating=payload.rating, comment=payload.comment,
     )
-    await review.insert()
+    try:
+        await review.insert()
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="This booking already has a review")
     return {"id": str(review.id), "listing_id": review.listing_id, "rating": review.rating, "comment": review.comment}
 
 

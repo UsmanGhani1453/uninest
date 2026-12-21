@@ -2,6 +2,7 @@ from datetime import date, datetime, timezone
 from typing import Literal
 from beanie import Document
 from pydantic import Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
 
 class Booking(Document):
@@ -26,3 +27,15 @@ class Booking(Document):
 
     class Settings:
         name = "bookings"
+        indexes = [
+            IndexModel([("listing_id", ASCENDING), ("status", ASCENDING)]),
+            IndexModel([("student_id", ASCENDING), ("created_at", DESCENDING)]),
+            IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)]),
+            # A student may have only one open request per listing.
+            IndexModel(
+                [("listing_id", ASCENDING), ("student_id", ASCENDING)],
+                unique=True,
+                partialFilterExpression={"status": "pending"},
+                name="one_pending_request_per_student_listing",
+            ),
+        ]

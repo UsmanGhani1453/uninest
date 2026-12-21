@@ -1,9 +1,22 @@
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 
 AccommodationType = Literal["hostel", "apartment", "room"]
+
+_UPLOADED_IMAGE = re.compile(r"/uploads/[0-9a-f]{32}\.(jpg|png|webp)")
+
+
+def _check_image_url(value: str) -> str:
+    value = value.strip()
+    if _UPLOADED_IMAGE.fullmatch(value) or re.fullmatch(r"https?://[^\s\"'<>]+", value):
+        return value
+    raise ValueError("Image URLs must be uploaded images or http(s) links")
+
+
+ImageUrl = Annotated[str, Field(max_length=2000), AfterValidator(_check_image_url)]
 
 
 class ListingRoomInput(BaseModel):
@@ -26,7 +39,7 @@ class ListingCreate(BaseModel):
     rooms: list[ListingRoomInput] = Field(min_length=1, max_length=100)
     university_names: list[str] = Field(default_factory=list)
     amenities: list[str] = Field(default_factory=list)
-    image_urls: list[str] = Field(default_factory=list)
+    image_urls: list[ImageUrl] = Field(default_factory=list, max_length=20)
     bathrooms: int = Field(default=1, ge=1)
 
 
@@ -44,7 +57,7 @@ class ListingUpdate(BaseModel):
     rooms: list[ListingRoomInput] | None = Field(default=None, min_length=1, max_length=100)
     university_names: list[str] | None = None
     amenities: list[str] | None = None
-    image_urls: list[str] | None = None
+    image_urls: list[ImageUrl] | None = Field(default=None, max_length=20)
     bathrooms: int | None = Field(default=None, ge=1)
     is_available: bool | None = None
 

@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from beanie import Document
 from pydantic import BaseModel, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
 
 class ListingRoom(BaseModel):
@@ -40,4 +41,11 @@ class Listing(Document):
 
     class Settings:
         name = "listings"
-        indexes = ["text"]
+        indexes = [
+            IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)]),
+            IndexModel([
+                ("is_verified", ASCENDING),
+                ("is_available", ASCENDING),
+                ("created_at", DESCENDING),
+            ]),
+        ]

@@ -89,6 +89,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(readSession)
   const [page, setPage] = useState<Page>('browse')
   const [listings, setListings] = useState<Listing[]>([])
+  const [ownListings, setOwnListings] = useState<Listing[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
@@ -173,7 +174,7 @@ function App() {
             api.ownerBookings(session.token),
           ])
           if (active) {
-            setListings(ownListings)
+            setOwnListings(ownListings)
             setBookings(ownerBookings)
           }
         } else if (page === 'student' && session?.user.role === 'student') {
@@ -254,6 +255,11 @@ function App() {
       const uploadedImageUrls = await Promise.all(
         newImages.map((file) => api.uploadListingImage(session.token, file)),
       )
+      const imageUrls = [...listingForm.image_urls, ...uploadedImageUrls]
+      if (uploadedImageUrls.length > 0) {
+        setListingForm((current) => ({ ...current, image_urls: imageUrls }))
+        setNewImages([])
+      }
       const payload = {
         title: listingForm.title,
         description: listingForm.description,
@@ -265,7 +271,7 @@ function App() {
         city: 'Lahore',
         university_names: splitList(listingForm.university_names),
         amenities: splitList(listingForm.amenities),
-        image_urls: [...listingForm.image_urls, ...uploadedImageUrls],
+        image_urls: imageUrls,
         bathrooms: Number(listingForm.bathrooms),
         rooms: listingForm.rooms.map((room) => ({
           ...(room.id ? { id: room.id } : {}),
@@ -646,8 +652,8 @@ function App() {
                 </form>
               </section>
               <div className="dashboard-side">
-                <section className="panel"><div className="panel-heading"><div><span className="eyebrow">YOUR PROPERTIES</span><h2>My listings <span className="count-badge">{listings.length}</span></h2></div></div>
-                  {listings.length === 0 ? <p className="muted empty-inline">Your listings will show here after you submit them.</p> : <div className="manage-list">{listings.map((listing) => <article className="manage-item" key={listing.id}><div className="manage-item-main"><strong>{listing.title}</strong><span>{listing.area} · {money(listing.rent_per_month)}/seat/mo · {listing.capacity} seats</span><span className={`status-pill ${listing.is_verified ? 'status-approved' : listing.is_rejected ? 'status-rejected' : 'status-pending'}`}>{listing.is_verified ? 'Verified' : listing.is_rejected ? 'Changes requested' : 'Under review'}</span>{listing.verification_note && <small className="review-note">Admin note: {listing.verification_note}</small>}</div><div className="manage-actions"><button className="text-button" onClick={() => startEditing(listing)}>Edit</button><button className="text-button" onClick={() => void changeAvailability(listing)}>{listing.is_available ? 'Mark unavailable' : 'Mark available'}</button></div></article>)}</div>}
+                <section className="panel"><div className="panel-heading"><div><span className="eyebrow">YOUR PROPERTIES</span><h2>My listings <span className="count-badge">{ownListings.length}</span></h2></div></div>
+                  {ownListings.length === 0 ? <p className="muted empty-inline">Your listings will show here after you submit them.</p> : <div className="manage-list">{ownListings.map((listing) => <article className="manage-item" key={listing.id}><div className="manage-item-main"><strong>{listing.title}</strong><span>{listing.area} · {money(listing.rent_per_month)}/seat/mo · {listing.capacity} seats</span><span className={`status-pill ${listing.is_verified ? 'status-approved' : listing.is_rejected ? 'status-rejected' : 'status-pending'}`}>{listing.is_verified ? 'Verified' : listing.is_rejected ? 'Changes requested' : 'Under review'}</span>{listing.verification_note && <small className="review-note">Admin note: {listing.verification_note}</small>}</div><div className="manage-actions"><button className="text-button" onClick={() => startEditing(listing)}>Edit</button><button className="text-button" onClick={() => void changeAvailability(listing)}>{listing.is_available ? 'Mark unavailable' : 'Mark available'}</button></div></article>)}</div>}
                 </section>
                 <section className="panel"><div className="panel-heading"><div><span className="eyebrow">STUDENT INTEREST</span><h2>Booking requests <span className="count-badge">{bookings.length}</span></h2></div></div>
                   {bookings.length === 0 ? <p className="muted empty-inline">Student booking requests will appear here.</p> : <div className="manage-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} ownerView />)}</div>}
@@ -723,8 +729,9 @@ function BookingCard({ booking, onChange, ownerView = false }: {
 }) {
   return (
     <article className="booking-item">
-      <div className="booking-item-header"><div><span className="eyebrow">REQUEST {booking.id.slice(-6).toUpperCase()}</span><h3>{money(booking.monthly_rent_snapshot)}<small> / month</small></h3></div><span className={`status-pill status-${booking.status}`}>{booking.status}</span></div>
+      <div className="booking-item-header"><div><span className="eyebrow">REQUEST {booking.id.slice(-6).toUpperCase()}</span><h3>{booking.listing_title ?? 'Removed listing'}</h3><p className="booking-price">{money(booking.monthly_rent_snapshot)}<small> / month</small></p></div><span className={`status-pill status-${booking.status}`}>{booking.status}</span></div>
       <div className="booking-meta"><span>Move-in {booking.move_in_date}</span><span>{booking.duration_months} month{booking.duration_months === 1 ? '' : 's'}</span><span>Deposit {money(booking.security_deposit_snapshot)}</span></div>
+      {ownerView && booking.student_name && <p className="booking-student">Requested by <strong>{booking.student_name}</strong>{' · '}<a href={`mailto:${booking.student_email}`}>{booking.student_email}</a>{booking.student_phone && <>{' · '}<a href={`tel:${booking.student_phone}`}>{booking.student_phone}</a></>}</p>}
       {booking.status === 'approved' && booking.room_name && booking.seat_number && <p className="assigned-seat">Assigned: {booking.room_name}, seat {booking.seat_number}</p>}
       {booking.resolution_note && <p className="review-note">{booking.resolution_note}</p>}
       {booking.status === 'cancelled' && booking.cancelled_at && <p className="muted">Cancelled on {booking.cancelled_at.slice(0, 10)}</p>}

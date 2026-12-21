@@ -234,6 +234,21 @@ def test_admin_rejection_hides_listing_and_owner_edit_resubmits_for_review():
         assert update.json()["verification_note"] is None
 
 
+def _register(client: TestClient, role: str, full_name: str, phone: str | None = None) -> str:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": full_name,
+            "email": f"{role}.{uuid4()}@example.com",
+            "password": "SecurePass123!",
+            "role": role,
+            "phone": phone,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["access_token"]
+
+
 def test_booking_request_snapshot_permissions_and_status_transitions():
     with TestClient(app) as client:
         owner_register = client.post(
@@ -258,6 +273,10 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
         assert student_register.status_code == 201, student_register.text
         owner_token = owner_register.json()["access_token"]
         student_token = student_register.json()["access_token"]
+        # A student may hold only one pending request per listing, so seat contention uses several students.
+        student_b_token, student_c_token, student_d_token = (
+            _register(client, "student", f"Booking Student {label}") for label in "BCD"
+        )
 
         listing_response = client.post(
             "/api/v1/listings",
@@ -360,22 +379,30 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
         )
         assert owner_notification_state.json()["unread_count"] == 0
 
-        second_booking = client.post(
+        duplicate_request = client.post(
             "/api/v1/bookings",
             json=booking_payload,
             headers={"Authorization": f"Bearer {student_token}"},
+        )
+        assert duplicate_request.status_code == 409
+        assert "already have a pending request" in duplicate_request.json()["detail"]
+
+        second_booking = client.post(
+            "/api/v1/bookings",
+            json=booking_payload,
+            headers={"Authorization": f"Bearer {student_b_token}"},
         )
         assert second_booking.status_code == 201, second_booking.text
         second_id = second_booking.json()["id"]
         third_booking = client.post(
             "/api/v1/bookings",
             json=booking_payload,
-            headers={"Authorization": f"Bearer {student_token}"},
+            headers={"Authorization": f"Bearer {student_c_token}"},
         )
         fourth_booking = client.post(
             "/api/v1/bookings",
             json=booking_payload,
-            headers={"Authorization": f"Bearer {student_token}"},
+            headers={"Authorization": f"Bearer {student_d_token}"},
         )
         assert third_booking.status_code == 201, third_booking.text
         assert fourth_booking.status_code == 201, fourth_booking.text
@@ -385,14 +412,20 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
             headers={"Authorization": f"Bearer {student_token}"},
         )
         assert student_bookings.status_code == 200
-        assert len([x for x in student_bookings.json() if x["listing_id"] == listing_id]) >= 2
+        own_requests = [x for x in student_bookings.json() if x["listing_id"] == listing_id]
+        assert len(own_requests) == 1
+        assert own_requests[0]["listing_title"] == "Booking Test Hostel Room"
+        assert "student_email" not in own_requests[0]
 
         owner_bookings = client.get(
             "/api/v1/bookings/owner",
             headers={"Authorization": f"Bearer {owner_token}"},
         )
         assert owner_bookings.status_code == 200
-        assert any(x["id"] == first_data["id"] for x in owner_bookings.json())
+        owner_view = next(x for x in owner_bookings.json() if x["id"] == first_data["id"])
+        assert owner_view["listing_title"] == "Booking Test Hostel Room"
+        assert owner_view["student_name"] == "Booking Flow Student"
+        assert owner_view["student_email"].startswith("booking.student.")
 
         student_cannot_approve = client.patch(
             f"/api/v1/bookings/{first_data['id']}/status",
@@ -430,7 +463,7 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
         student_cancel = client.patch(
             f"/api/v1/bookings/{second_id}/status",
             json={"status": "cancelled"},
-            headers={"Authorization": f"Bearer {student_token}"},
+            headers={"Authorization": f"Bearer {student_b_token}"},
         )
         assert student_cancel.status_code == 200, student_cancel.text
         assert student_cancel.json()["status"] == "cancelled"
@@ -483,7 +516,7 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
 
         rejection_notifications = client.get(
             "/api/v1/notifications",
-            headers={"Authorization": f"Bearer {student_token}"},
+            headers={"Authorization": f"Bearer {student_d_token}"},
         )
         assert rejection_notifications.status_code == 200
         assert any(
@@ -492,10 +525,18 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
             for item in rejection_notifications.json()["items"]
         )
 
-        no_seats = client.post(
+        overlapping_own_booking = client.post(
             "/api/v1/bookings",
             json=booking_payload,
             headers={"Authorization": f"Bearer {student_token}"},
+        )
+        assert overlapping_own_booking.status_code == 409
+        assert "approved booking here" in overlapping_own_booking.json()["detail"]
+
+        no_seats = client.post(
+            "/api/v1/bookings",
+            json=booking_payload,
+            headers={"Authorization": f"Bearer {student_b_token}"},
         )
         assert no_seats.status_code == 409
         assert "No seats are available" in no_seats.json()["detail"]
@@ -746,3 +787,126 @@ def test_stored_timestamps_are_returned_with_utc_offset():
         token, (listing_id,) = _owner_with_verified_listings(client, [{}])
         listing = client.get(f"/api/v1/listings/{listing_id}").json()
         assert listing["reviewed_at"].endswith("+00:00"), listing["reviewed_at"]
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+
+def test_upload_checks_file_content_not_declared_type(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {_register(client, 'owner', 'Upload Owner')}"}
+        disguised = client.post(
+            "/api/v1/listings/images",
+            files={"file": ("photo.png", b"<html><script>alert(1)</script></html>", "image/png")},
+            headers=headers,
+        )
+        assert disguised.status_code == 415, disguised.text
+
+        real_png = client.post(
+            "/api/v1/listings/images",
+            files={"file": ("photo.bin", PNG_BYTES, "application/octet-stream")},
+            headers=headers,
+        )
+        assert real_png.status_code == 201, real_png.text
+        url = real_png.json()["url"]
+        assert url.startswith("/uploads/") and url.endswith(".png")
+        assert (tmp_path / url.removeprefix("/uploads/")).read_bytes() == PNG_BYTES
+
+
+def test_listing_image_urls_must_be_uploads_or_web_links():
+    with TestClient(app) as client:
+        token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        headers = {"Authorization": f"Bearer {token}"}
+        for bad_url in ("javascript:alert(1)", "/uploads/../../app/main.py", "data:image/png;base64,AAAA"):
+            response = client.patch(
+                f"/api/v1/listings/{listing_id}", json={"image_urls": [bad_url]}, headers=headers
+            )
+            assert response.status_code == 422, (bad_url, response.text)
+        ok = client.patch(
+            f"/api/v1/listings/{listing_id}",
+            json={"image_urls": ["https://example.com/a.jpg", f"/uploads/{uuid4().hex}.webp"]},
+            headers=headers,
+        )
+        assert ok.status_code == 200, ok.text
+
+
+def test_delete_listing_is_blocked_by_open_bookings_and_cleans_up(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(app) as client:
+        uploader = {"Authorization": f"Bearer {_register(client, 'owner', 'Photo Owner')}"}
+        image_url = client.post(
+            "/api/v1/listings/images",
+            files={"file": ("photo.png", PNG_BYTES, "image/png")},
+            headers=uploader,
+        ).json()["url"]
+        image_path = tmp_path / image_url.removeprefix("/uploads/")
+        assert image_path.exists()
+
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{"image_urls": [image_url]}])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Review Student')}"}
+
+        early = client.post(
+            "/api/v1/bookings",
+            json={
+                "listing_id": listing_id,
+                "move_in_date": (date.today() + timedelta(days=60)).isoformat(),
+                "duration_months": 1,
+            },
+            headers=student,
+        )
+        assert early.status_code == 201, early.text
+        blocked = client.delete(f"/api/v1/listings/{listing_id}", headers=owner)
+        assert blocked.status_code == 409, blocked.text
+
+        early_approval = client.patch(
+            f"/api/v1/bookings/{early.json()['id']}/status", json={"status": "approved"}, headers=owner
+        )
+        assert early_approval.json()["status"] == "approved"
+        too_early = client.post(
+            "/api/v1/reviews",
+            json={"booking_id": early.json()["id"], "rating": 5, "comment": "Not moved in yet"},
+            headers=student,
+        )
+        assert too_early.status_code == 403, too_early.text
+
+        current = client.post(
+            "/api/v1/bookings",
+            json={"listing_id": listing_id, "move_in_date": date.today().isoformat(), "duration_months": 1},
+            headers=student,
+        )
+        assert current.status_code == 201, current.text
+        client.patch(f"/api/v1/bookings/{current.json()['id']}/status", json={"status": "approved"}, headers=owner)
+        review = {"booking_id": current.json()["id"], "rating": 4, "comment": "Quiet and clean"}
+        assert client.post("/api/v1/reviews", json=review, headers=student).status_code == 201
+        assert client.post("/api/v1/reviews", json=review, headers=student).status_code == 409
+        assert len(client.get(f"/api/v1/reviews/listing/{listing_id}").json()) == 1
+
+        for booking_id in (early.json()["id"], current.json()["id"]):
+            cancelled = client.patch(
+                f"/api/v1/bookings/{booking_id}/status", json={"status": "cancelled"}, headers=owner
+            )
+            assert cancelled.status_code == 200, cancelled.text
+
+        deleted = client.delete(f"/api/v1/listings/{listing_id}", headers=owner)
+        assert deleted.status_code == 204, deleted.text
+        assert client.get(f"/api/v1/reviews/listing/{listing_id}").json() == []
+        assert not image_path.exists()
+        history = client.get("/api/v1/bookings/mine", headers=student).json()
+        assert {item["listing_title"] for item in history} == {None}
+
+
+def test_duplicate_signup_race_returns_conflict(monkeypatch):
+    with TestClient(app) as client:
+        email = f"race.{uuid4()}@example.com"
+        body = {"full_name": "Race Student", "email": email, "password": "SecurePass123!"}
+        assert client.post("/api/v1/auth/register", json=body).status_code == 201
+
+        async def no_existing_user(*args, **kwargs):
+            return None
+
+        # Simulate a second request that checked for the email before the first one saved it.
+        monkeypatch.setattr(User, "find_one", no_existing_user)
+        second = client.post("/api/v1/auth/register", json=body)
+        assert second.status_code == 409, second.text

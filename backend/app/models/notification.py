@@ -3,6 +3,7 @@ from typing import Literal
 
 from beanie import Document
 from pydantic import Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
 
 class Notification(Document):
@@ -23,3 +24,7 @@ class Notification(Document):
 
     class Settings:
         name = "notifications"
+        indexes = [
+            IndexModel([("recipient_id", ASCENDING), ("created_at", DESCENDING)]),
+            IndexModel([("recipient_id", ASCENDING), ("is_read", ASCENDING)]),
+        ]

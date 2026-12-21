@@ -15,6 +15,17 @@ def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
 
+_dummy_hash: str | None = None
+
+
+def burn_password_check(password: str) -> None:
+    """Spend the same time as a real check, so login timing doesn't reveal unknown emails."""
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = password_hash.hash("not-a-real-account-password")
+    password_hash.verify(password, _dummy_hash)
+
+
 def create_access_token(subject: str, role: str) -> str:
     expires = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return jwt.encode(

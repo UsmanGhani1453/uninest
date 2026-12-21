@@ -8,7 +8,8 @@ from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
 from app.models.user import User
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
-from app.services.storage import save_image
+from app.models.review import Review
+from app.services.storage import save_image, uploaded_file_path
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
@@ -174,4 +175,19 @@ async def delete_listing(listing_id: str, user: User = Depends(require_roles("ow
     item = await Listing.get(listing_id)
     if not item or (item.owner_id != str(user.id) and user.role != "admin"):
         raise HTTPException(status_code=404, detail="Listing not found")
+    open_booking = await Booking.find_one(
+        Booking.listing_id == str(item.id),
+        {"status": {"$in": ["pending", "approved"]}},
+    )
+    if open_booking:
+        raise HTTPException(
+            status_code=409,
+            detail="This listing has pending or approved bookings. Resolve them or mark the listing unavailable instead.",
+        )
     await item.delete()
+    # Past bookings stay for history; reviews and photos belong only to this listing.
+    await Review.find(Review.listing_id == str(item.id)).delete()
+    for url in item.image_urls:
+        path = uploaded_file_path(url, settings.UPLOAD_DIR)
+        if path and not await Listing.find_one({"image_urls": url}):
+            path.unlink(missing_ok=True)

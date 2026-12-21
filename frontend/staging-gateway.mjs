@@ -11,7 +11,9 @@ const sessionToken = process.env.STAGING_GATEWAY_SESSION_TOKEN ?? ''
 const cookieName = 'uninest_staging'
 const maxAttempts = 8
 const lockoutMs = 15 * 60 * 1000
-const attempts = { count: 0, resetAt: 0, blockedUntil: 0 }
+// Failed attempts are tracked per client, so one person guessing can't lock out every tester.
+const attemptsByClient = new Map()
+const maxTrackedClients = 10_000
 
 if (stagingPassword.length < 24 || sessionToken.length < 32) {
   throw new Error('Provide a long staging password and a random session token.')
@@ -66,6 +68,33 @@ function hasSession(request) {
       && part.slice(0, separator).trim() === cookieName
       && safeEqual(part.slice(separator + 1).trim(), sessionToken)
   })
+}
+
+// The gateway listens on loopback only, so remote traffic arrives through a local tunnel
+// (such as ngrok) that appends the real client address to X-Forwarded-For.
+function clientKey(request) {
+  const remote = request.socket.remoteAddress ?? ''
+  const isLoopback = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1'
+  const forwarded = request.headers['x-forwarded-for']
+  if (isLoopback && typeof forwarded === 'string' && forwarded.trim()) {
+    const hops = forwarded.split(',').map((hop) => hop.trim()).filter(Boolean)
+    if (hops.length > 0) return hops[hops.length - 1]
+  }
+  return remote
+}
+
+function attemptsFor(key, now) {
+  if (attemptsByClient.size >= maxTrackedClients) {
+    for (const [trackedKey, entry] of attemptsByClient) {
+      if (entry.resetAt < now && entry.blockedUntil < now) attemptsByClient.delete(trackedKey)
+    }
+  }
+  let entry = attemptsByClient.get(key)
+  if (!entry) {
+    entry = { count: 0, resetAt: 0, blockedUntil: 0 }
+    attemptsByClient.set(key, entry)
+  }
+  return entry
 }
 
 function readPassword(request) {
@@ -151,6 +180,8 @@ const server = createServer(async (request, response) => {
 
   if (pathname === '/__gate' && request.method === 'POST') {
     const now = Date.now()
+    const key = clientKey(request)
+    const attempts = attemptsFor(key, now)
     if (attempts.blockedUntil > now) {
       respond(response, 429, loginPage('Too many attempts. Try again later.'), {
         'Retry-After': String(Math.ceil((attempts.blockedUntil - now) / 1000)),
@@ -165,7 +196,7 @@ const server = createServer(async (request, response) => {
     try {
       const submittedPassword = await readPassword(request)
       if (safeEqual(submittedPassword, stagingPassword)) {
-        attempts.count = 0
+        attemptsByClient.delete(key)
         response.writeHead(303, {
           'Cache-Control': 'no-store',
           'Location': '/',
@@ -181,7 +212,7 @@ const server = createServer(async (request, response) => {
       respond(response, 401, loginPage('That invitation password was not accepted.'), {
         'Content-Security-Policy': "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       })
-    } catch (error) {
+    } catch {
       respond(response, 413, 'Request body is too large.')
     }
     return
