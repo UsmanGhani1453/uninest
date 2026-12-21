@@ -41,6 +41,19 @@ python -m scripts.create_admin
 
 The command prompts for the admin name, email, and password (twice). It refuses to create an account if that email already exists; it does not promote or overwrite an existing account.
 
+## Add sample listings
+
+To fill the home page for a demo or local development, add six verified sample listings with real photos:
+
+```powershell
+cd C:\uninest\backend
+python -m scripts.seed_demo
+```
+
+The first run creates the owner account `demo.owner@example.com` and asks you to choose its password, so you can sign in as that owner. It then adds the listings to the database named by `DATABASE_NAME`, and copies their photos from `backend/demo/photos` into `UPLOAD_DIR`. Running it again adds only what is missing. The photos come from Unsplash; see `backend/demo/CREDITS.md`.
+
+Don't run it against a production database: the listings are fictional.
+
 ## Walk through the MVP
 
 1. **Owner:** Register through the site as a property owner. Add a Lahore listing with a title, description, address, area, monthly rent per seat, and one or more rooms with their seat counts. Add optional amenities or upload photos from your computer. It should appear in the owner dashboard as under review, but not in public search.

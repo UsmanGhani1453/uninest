@@ -20,3 +20,8 @@ export function localDateString() {
 export function messageOf(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
 }
+
+/** "1 room", "3 rooms". */
+export function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}

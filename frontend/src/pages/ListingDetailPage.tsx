@@ -5,7 +5,7 @@ import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
-import { localDateString, messageOf, money } from '../format'
+import { localDateString, messageOf, money, plural } from '../format'
 
 /**
  * `initialListing` is the listing clicked in search results. Opened from a URL there is none,
@@ -83,13 +83,13 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           <div className="detail-summary">
             <h2>{listing.accommodation_type[0].toUpperCase() + listing.accommodation_type.slice(1)} in {listing.area}</h2>
             <ul className="detail-facts">
-              <li><Icon name="bed" /> {roomCount} {roomCount === 1 ? 'room' : 'rooms'}</li>
-              <li><Icon name="bath" /> {listing.bathrooms} {listing.bathrooms === 1 ? 'bathroom' : 'bathrooms'}</li>
-              <li><Icon name="users" /> {listing.capacity} seats</li>
+              <li><Icon name="bed" /> {plural(roomCount, 'room')}</li>
+              <li><Icon name="bath" /> {plural(listing.bathrooms, 'bathroom')}</li>
+              <li><Icon name="users" /> {plural(listing.capacity, 'seat')}</li>
             </ul>
           </div>
           <div className="detail-block"><h2>About this place</h2><p className="detail-description">{listing.description}</p></div>
-          {listing.rooms?.length > 0 && <div className="detail-block"><h2>Rooms and seats</h2><ul className="room-list">{listing.rooms.map((room) => <li key={room.id}><Icon name="bed" /><span><strong>{room.name}</strong>{room.seat_count} {room.seat_count === 1 ? 'seat' : 'seats'}</span></li>)}</ul></div>}
+          {listing.rooms?.length > 0 && <div className="detail-block"><h2>Rooms and seats</h2><ul className="room-list">{listing.rooms.map((room) => <li key={room.id}><Icon name="bed" /><span><strong>{room.name}</strong>{plural(room.seat_count, 'seat')}</span></li>)}</ul></div>}
           {listing.amenities.length > 0 && <div className="detail-block"><h2>What this place offers</h2><ul className="amenities">{listing.amenities.map((amenity) => <li key={amenity}><Icon name="check" /> {amenity}</li>)}</ul></div>}
           {listing.university_names.length > 0 && <div className="detail-block"><h2>Nearby universities</h2><ul className="amenities">{listing.university_names.map((university) => <li key={university}><Icon name="school" /> {university}</li>)}</ul></div>}
         </article>
