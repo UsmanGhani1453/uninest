@@ -16,3 +16,7 @@ export function localDateString() {
   const day = String(today.getDate()).padStart(2, '0')
   return `${today.getFullYear()}-${month}-${day}`
 }
+
+export function messageOf(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback
+}
