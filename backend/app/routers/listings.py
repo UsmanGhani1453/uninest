@@ -9,6 +9,7 @@ from app.models.listing import Listing, ListingRoom
 from app.models.user import User
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
+from app.services.areas import find_area
 from app.services.storage import save_image, uploaded_file_path
 
 router = APIRouter(prefix="/listings", tags=["listings"])
@@ -17,6 +18,7 @@ LISTING_CONTENT_FIELDS = set(ListingUpdate.model_fields) - {"is_available"}
 
 
 def to_response(item: Listing) -> ListingResponse:
+    area = find_area(item.area)
     return ListingResponse(
         id=str(item.id), title=item.title, description=item.description,
         accommodation_type=item.accommodation_type, rent_per_month=item.rent_per_month,
@@ -28,6 +30,8 @@ def to_response(item: Listing) -> ListingResponse:
         is_available=item.is_available, is_rejected=item.is_rejected,
         verification_note=item.verification_note,
         reviewed_at=item.reviewed_at.isoformat() if item.reviewed_at else None,
+        location={"lat": area["lat"], "lng": area["lng"], "approximate": True} if area else None,
+        nearby=area["nearby"] if area else {},
     )
 
 

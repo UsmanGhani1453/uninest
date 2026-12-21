@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
@@ -7,6 +7,10 @@ import { ListingCover } from '../components/ListingCover'
 import { messageOf, money, plural } from '../format'
 import { searchParams } from '../search'
 import type { SearchFilters } from '../search'
+
+// The map library is large, so it loads only when the map view is opened.
+const ListingMap = lazy(() => import('../components/ListingMap'))
+const VIEW_KEY = 'uninest.browseView'
 
 type BrowsePageProps = {
   search: SearchFilters
@@ -18,6 +22,16 @@ type BrowsePageProps = {
 export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearch }: BrowsePageProps) {
   const { loading, setLoading, showError, openListing } = useApp()
   const [listings, setListings] = useState<Listing[]>([])
+  // Remembered for the session, so coming back from a listing keeps the same view.
+  const [view, setView] = useState<'list' | 'map'>(() => (sessionStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'))
+
+  function changeView(next: 'list' | 'map') {
+    sessionStorage.setItem(VIEW_KEY, next)
+    setView(next)
+  }
+
+  const unplaced = listings.filter((listing) => !listing.location).length
+  const showMap = view === 'map' && listings.length > 0
 
   useEffect(() => {
     let active = true
@@ -82,10 +96,25 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
 
       <section className="content-section listings-section" aria-labelledby="results-title">
         <div className="section-heading">
-          <h2 id="results-title">Places to stay</h2>
-          {!loading && <span className="result-count">{listings.length} {listings.length === 1 ? 'place' : 'places'}</span>}
+          <div className="results-title">
+            <h2 id="results-title">Places to stay</h2>
+            {!loading && <span className="result-count">{plural(listings.length, 'place')}</span>}
+          </div>
+          <div className="view-switch" role="group" aria-label="Show results as">
+            <button aria-pressed={view === 'list'} onClick={() => changeView('list')}><Icon name="list" size={16} /> List</button>
+            <button aria-pressed={view === 'map'} onClick={() => changeView('map')}><Icon name="map" size={16} /> Map</button>
+          </div>
         </div>
-        {listings.length === 0 && !loading
+        {showMap && <>
+          <Suspense fallback={<div className="listing-map listing-map-browse map-loading" />}>
+            <ListingMap variant="browse" listings={listings} onOpen={openListing} />
+          </Suspense>
+          <p className="map-note">
+            Pins show each listing’s area, not its exact building.
+            {unplaced > 0 && ` ${plural(unplaced, 'place')} with an area we can’t map ${unplaced === 1 ? 'is' : 'are'} only in the list.`}
+          </p>
+        </>}
+        {!showMap && (listings.length === 0 && !loading
           ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>Try a different area or a wider budget.</p></div>
           : <div className="listing-grid">{listings.map((listing) => (
             <article className="listing-card" key={listing.id}>
@@ -100,7 +129,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
                 <p className="listing-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
               </div>
             </article>
-          ))}</div>}
+          ))}</div>)}
       </section>
     </>
   )

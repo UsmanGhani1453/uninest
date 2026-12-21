@@ -936,3 +936,22 @@ def test_docs_token_endpoint_accepts_form_login():
 
         scheme = client.get("/openapi.json").json()["components"]["securitySchemes"]
         assert scheme["OAuth2PasswordBearer"]["flows"]["password"]["tokenUrl"] == "/api/v1/auth/token"
+
+
+def test_listing_gets_approximate_location_and_nearby_places_from_its_area():
+    with TestClient(app) as client:
+        _, ids = _owner_with_verified_listings(client, [{"area": "  model town, Lahore "}, {"area": "Nowhere Special"}])
+        placed = client.get(f"/api/v1/listings/{ids[0]}").json()
+        assert placed["location"]["approximate"] is True
+        assert 31.4 < placed["location"]["lat"] < 31.6 and 74.2 < placed["location"]["lng"] < 74.4
+        assert placed["nearby"]["park"]["m"] >= 0
+        assert set(placed["nearby"]) <= {"metro", "park", "hospital", "shopping", "university"}
+
+        unplaced = client.get(f"/api/v1/listings/{ids[1]}").json()
+        assert unplaced["location"] is None
+        assert unplaced["nearby"] == {}
+
+        areas = client.get("/api/v1/areas")
+        assert areas.status_code == 200
+        assert "Model Town" in areas.json()["areas"]
+        assert "OpenStreetMap" in areas.json()["attribution"]

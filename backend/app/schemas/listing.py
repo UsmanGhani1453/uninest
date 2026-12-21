@@ -70,6 +70,17 @@ class ListingUpdate(BaseModel):
         return self
 
 
+class NearbyPlace(BaseModel):
+    name: str | None = None
+    m: int
+
+
+class ListingLocation(BaseModel):
+    lat: float
+    lng: float
+    approximate: bool = True
+
+
 class ListingResponse(BaseModel):
     id: str
     title: str
@@ -93,3 +104,5 @@ class ListingResponse(BaseModel):
     is_rejected: bool = False
     verification_note: str | None = None
     reviewed_at: str | None = None
+    location: ListingLocation | None = None
+    nearby: dict[str, NearbyPlace] = Field(default_factory=dict)

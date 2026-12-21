@@ -44,7 +44,15 @@ export type Listing = {
   verification_note: string | null
   reviewed_at: string | null
   created_at?: string
+  /** The centre of the listing's area, when UniNest knows the area; not the building itself. */
+  location?: ListingLocation | null
+  nearby?: Partial<Record<NearbyKind, NearbyPlace>>
 }
+
+export type ListingLocation = { lat: number; lng: number; approximate: boolean }
+export type NearbyKind = 'university' | 'metro' | 'park' | 'hospital' | 'shopping'
+/** A nearby place from OpenStreetMap; `name` is null when it has no English name. */
+export type NearbyPlace = { name: string | null; m: number }
 
 export type Booking = {
   id: string
@@ -164,6 +172,7 @@ export const api = {
   listings: (filters: URLSearchParams = new URLSearchParams()) =>
     request<Listing[]>(`/listings${filters.size ? `?${filters.toString()}` : ''}`),
   listing: (id: string) => request<Listing>(`/listings/${encodeURIComponent(id)}`),
+  areas: () => request<{ areas: string[]; attribution: string }>('/areas'),
   myListings: (token: string) => request<Listing[]>('/listings/mine', { token }),
   createListing: (token: string, data: Record<string, unknown>) =>
     request<Listing>('/listings', { method: 'POST', token, body: data }),

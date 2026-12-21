@@ -13,6 +13,12 @@ const paths = {
   school: <><path d="m2 9 10-5 10 5-10 5Z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  train: <><rect x="6" y="3.5" width="12" height="13" rx="3" /><path d="M6 11h12M9.5 20l-2 2M14.5 20l2 2M9 14h.01M15 14h.01" /></>,
+  tree: <><path d="M12 21v-5" /><path d="M12 3c-3.3 0-6 2.7-6 6 0 2.6 1.6 4.8 4 5.6h4c2.4-.8 4-3 4-5.6 0-3.3-2.7-6-6-6Z" /></>,
+  hospital: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8v8M8 12h8" /></>,
+  bag: <><path d="M5 8h14l-1 12H6Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></>,
+  map: <><path d="m3 6 6-2.5 6 2.5 6-2.5v14.5L15 21l-6-2.5L3 21Z" /><path d="M9 3.5v15M15 6v15" /></>,
+  list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
 } as const
 
 export type IconName = keyof typeof paths

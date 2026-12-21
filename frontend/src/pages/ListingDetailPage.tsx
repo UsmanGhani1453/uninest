@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, api } from '../api/client'
 import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
+import { NearbyPlaces } from '../components/NearbyPlaces'
 import { localDateString, messageOf, money, plural } from '../format'
+
+// The map library is large, so it loads only when a map is shown.
+const ListingMap = lazy(() => import('../components/ListingMap'))
 
 /**
  * `initialListing` is the listing clicked in search results. Opened from a URL there is none,
@@ -66,6 +70,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
   }
 
   const roomCount = listing.rooms?.length ?? listing.bedrooms
+  const location = listing.location
 
   return (
     <section className="content-section detail-section">
@@ -92,6 +97,17 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           {listing.rooms?.length > 0 && <div className="detail-block"><h2>Rooms and seats</h2><ul className="room-list">{listing.rooms.map((room) => <li key={room.id}><Icon name="bed" /><span><strong>{room.name}</strong>{plural(room.seat_count, 'seat')}</span></li>)}</ul></div>}
           {listing.amenities.length > 0 && <div className="detail-block"><h2>What this place offers</h2><ul className="amenities">{listing.amenities.map((amenity) => <li key={amenity}><Icon name="check" /> {amenity}</li>)}</ul></div>}
           {listing.university_names.length > 0 && <div className="detail-block"><h2>Nearby universities</h2><ul className="amenities">{listing.university_names.map((university) => <li key={university}><Icon name="school" /> {university}</li>)}</ul></div>}
+          {location && (
+            <div className="detail-block">
+              <h2>Where you’ll be</h2>
+              <p className="muted location-note">The map shows the centre of {listing.area}, not the building itself. Distances are straight-line from there.</p>
+              <Suspense fallback={<div className="listing-map listing-map-detail map-loading" />}>
+                <ListingMap variant="detail" listing={{ ...listing, location }} />
+              </Suspense>
+              <NearbyPlaces nearby={listing.nearby ?? {}} />
+              <p className="data-credit">Places © OpenStreetMap contributors</p>
+            </div>
+          )}
         </article>
         <aside className="booking-card" id="booking-card">
           <p className="booking-card-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>

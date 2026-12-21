@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Listing map and nearby places — 2026-12-21
+
+- Listings now get an approximate map location from their area. The map point is the area's centre from OpenStreetMap, not the building itself, and no database change was needed.
+- The home page has a List / Map switch with price pins; listing pages show "Where you'll be", with the nearest university, station, park, hospital and shops.
+- Owners get area suggestions while typing, plus a hint when an area can't be shown on the map.
+- New `GET /api/v1/areas` endpoint. Data sources and the OpenStreetMap (ODbL) credit are in `backend/data/osm/README.md`; the idea and the place list come from GharMap by Abdullah Ibn Talha (MIT).
+
 ## Change entry template
 - Change ID:
 - Date:

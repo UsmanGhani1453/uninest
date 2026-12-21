@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { api, listingImageUrl } from '../api/client'
 import { useApp } from '../app-context'
@@ -20,6 +21,18 @@ type ListingEditorProps = {
 export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingEditorProps) {
   const { loading, setLoading, showError, showNotice, clearError } = useApp()
   const { form, newImages, editing } = draft
+  const [areaNames, setAreaNames] = useState<string[]>([])
+
+  useEffect(() => {
+    let active = true
+    // Suggestions only: if they fail to load, owners can still type any area.
+    api.areas().then((result) => { if (active) setAreaNames(result.areas) }).catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const areaMappable = areaNames.some((name) => name.toLowerCase() === form.area.trim().toLowerCase())
 
   function updateForm(change: Partial<ListingForm>) {
     onDraftChange((current) => ({ ...current, form: { ...current.form, ...change } }))
@@ -99,7 +112,8 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
         <label>Description<textarea value={form.description} onChange={(event) => updateForm({ description: event.target.value })} minLength={20} maxLength={5000} rows={4} required placeholder="Tell students what makes this place special" /></label>
         <div className="form-row">
           <label>Property type<select value={form.accommodation_type} onChange={(event) => updateForm({ accommodation_type: event.target.value as ListingForm['accommodation_type'] })}><option value="hostel">Hostel</option><option value="apartment">Apartment</option><option value="room">Room</option></select></label>
-          <label>Area<input value={form.area} onChange={(event) => updateForm({ area: event.target.value })} minLength={2} maxLength={100} required placeholder="Johar Town" /></label>
+          <label>Area<input value={form.area} onChange={(event) => updateForm({ area: event.target.value })} list="lahore-areas" autoComplete="off" minLength={2} maxLength={100} required placeholder="Johar Town" />{form.area.trim().length >= 2 && areaNames.length > 0 && <small className={areaMappable ? 'area-hint area-hint-ok' : 'area-hint'}>{areaMappable ? 'Shown on the map' : 'Pick a suggestion to show your place on the map'}</small>}</label>
+          <datalist id="lahore-areas">{areaNames.map((name) => <option key={name} value={name} />)}</datalist>
         </div>
         <label>Street address<input value={form.address} onChange={(event) => updateForm({ address: event.target.value })} minLength={5} maxLength={500} required placeholder="Street address, Lahore" /></label>
         <div className="form-row">

@@ -126,6 +126,7 @@ For a browser-only test link, use the local staging gateway and an ngrok HTTPS t
 - A temporary invite-only test link requires the local staging setup above and is available only while the host computer and services are running.
 - Uploaded listing photos are stored in the backend's local uploads directory; external object storage is not configured.
 - Search is intended for a modest demo dataset, not production-scale inventory.
+- Map locations are approximate: each listing is placed at the centre of its area, and areas OpenStreetMap doesn't know (for example "Cantt") aren't shown on the map. The map needs an internet connection for its tiles.
 - The MongoDB volume persists between runs. Do not remove the volume if you need to keep local demo records.
 - Any test records created in the default `uninest` database by older test runs may remain there; the isolated test fixture does not identify or remove pre-existing data.
 - Seat availability prevents overlapping approved bookings from using the same seat. The MVP does not support cancelling an approved booking early; contact the property owner to resolve changes.

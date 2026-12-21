@@ -25,3 +25,13 @@ export function messageOf(error: unknown, fallback: string) {
 export function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
+
+/** "650 m", "2.6 km". */
+export function distance(metres: number) {
+  return metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`
+}
+
+/** "8 min walk" for places within easy walking distance, at about 80 metres a minute. */
+export function walkTime(metres: number) {
+  return metres <= 1500 ? `${Math.max(1, Math.round(metres / 80))} min walk` : null
+}

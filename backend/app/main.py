@@ -9,7 +9,7 @@ from pymongo import AsyncMongoClient
 
 from app.core.config import settings
 from app.models import Booking, Listing, Notification, Review, User
-from app.routers import admin, auth, bookings, listings, notifications, reviews
+from app.routers import admin, areas, auth, bookings, listings, notifications, reviews
 
 UPLOAD_PATH = Path(settings.UPLOAD_DIR)
 UPLOAD_PATH.mkdir(parents=True, exist_ok=True)
@@ -45,6 +45,7 @@ app.mount("/uploads", StaticFiles(directory=str(UPLOAD_PATH)), name="uploads")
 
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(listings.router, prefix=settings.API_V1_PREFIX)
+app.include_router(areas.router, prefix=settings.API_V1_PREFIX)
 app.include_router(bookings.router, prefix=settings.API_V1_PREFIX)
 app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(reviews.router, prefix=settings.API_V1_PREFIX)
