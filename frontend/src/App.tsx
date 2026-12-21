@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, listingImageUrl, setUnauthorizedHandler } from './api/client'
+import { ApiError, api, listingImageUrl, setUnauthorizedHandler } from './api/client'
 import type { Booking, Listing, Notification, User } from './api/client'
+import { BookingCard } from './components/BookingCard'
+import { ListingCover } from './components/ListingCover'
+import { localDateString, money, splitList } from './format'
+import { guardRoute, homePage, useRoute } from './routes'
+import type { Page } from './routes'
 import './App.css'
 
-type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin'
 type Session = { token: string; user: User }
 type ListingForm = {
   title: string
@@ -47,25 +51,6 @@ function readSession(): Session | null {
   }
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat('en-PK', {
-    style: 'currency',
-    currency: 'PKR',
-    maximumFractionDigits: 0,
-  }).format(value)
-}
-
-function splitList(value: string) {
-  return value.split(',').map((item) => item.trim()).filter(Boolean)
-}
-
-function localDateString() {
-  const today = new Date()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const day = String(today.getDate()).padStart(2, '0')
-  return `${today.getFullYear()}-${month}-${day}`
-}
-
 function listingToForm(listing: Listing): ListingForm {
   return {
     title: listing.title,
@@ -87,7 +72,6 @@ function listingToForm(listing: Listing): ListingForm {
 
 function App() {
   const [session, setSession] = useState<Session | null>(readSession)
-  const [page, setPage] = useState<Page>('browse')
   const [listings, setListings] = useState<Listing[]>([])
   const [ownListings, setOwnListings] = useState<Listing[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
@@ -95,6 +79,7 @@ function App() {
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
+  const [missingListingId, setMissingListingId] = useState<string | null>(null)
   const [pendingListings, setPendingListings] = useState<Listing[]>([])
   const [search, setSearch] = useState({ q: '', area: '', min_rent: '', max_rent: '', type: '' })
   const [appliedSearch, setAppliedSearch] = useState(search)
@@ -109,6 +94,45 @@ function App() {
   const [welcomeUser, setWelcomeUser] = useState<User | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const welcomeDialogRef = useRef<HTMLDialogElement>(null)
+  const sessionRef = useRef(session)
+  useEffect(() => {
+    sessionRef.current = session
+  }, [session])
+  const [route, navigate] = useRoute({
+    // Pages opened from the address bar or Back/Forward still need the right role.
+    resolve: (next) => guardRoute(next, sessionRef.current?.user.role ?? null),
+    // Back/Forward change the page without going through goTo, so clear stale messages here too.
+    onBrowserNavigation: () => {
+      setError('')
+      setNotice('')
+    },
+  })
+  const page = route.page
+
+  const goTo = useCallback((nextPage: Exclude<Page, 'detail'>) => {
+    setError('')
+    setNotice('')
+    setSelectedListing(null)
+    navigate({ page: nextPage })
+  }, [navigate])
+
+  const openListing = useCallback((listing: Listing) => {
+    setError('')
+    setNotice('')
+    setMissingListingId(null)
+    setSelectedListing(listing)
+    navigate({ page: 'detail', listingId: listing.id })
+  }, [navigate])
+
+  const signOut = useCallback(() => {
+    localStorage.removeItem('uninest.session')
+    setSession(null)
+    setNotifications([])
+    setUnreadNotificationCount(0)
+    setWelcomeUser(null)
+    setBookings([])
+    goTo('browse')
+  }, [goTo])
 
   useEffect(() => {
     if (!session) return
@@ -118,7 +142,7 @@ function App() {
       setError('Your session has expired. Please sign in again.')
     })
     return () => setUnauthorizedHandler(null)
-  }, [session])
+  }, [session, signOut])
 
   useEffect(() => {
     if (!session) return
@@ -202,22 +226,26 @@ function App() {
     }
   }, [page, session, refreshKey, appliedSearch])
 
-  function goTo(nextPage: Page) {
-    setError('')
-    setNotice('')
-    setSelectedListing(null)
-    setPage(nextPage)
-  }
-
-  function signOut() {
-    localStorage.removeItem('uninest.session')
-    setSession(null)
-    setNotifications([])
-    setUnreadNotificationCount(0)
-    setWelcomeUser(null)
-    setBookings([])
-    goTo('browse')
-  }
+  // A listing URL opened directly (refresh, shared link, Back) has no listing in memory yet.
+  const detailListingId = page === 'detail' ? route.listingId : undefined
+  const detailListing = selectedListing && selectedListing.id === detailListingId ? selectedListing : null
+  const detailLoading = Boolean(detailListingId) && !detailListing && missingListingId !== detailListingId
+  useEffect(() => {
+    if (!detailListingId || selectedListing?.id === detailListingId) return
+    let active = true
+    api.listing(detailListingId)
+      .then((listing) => { if (active) setSelectedListing(listing) })
+      .catch((detailError) => {
+        if (!active) return
+        setMissingListingId(detailListingId)
+        if (!(detailError instanceof ApiError && detailError.status === 404)) {
+          setError(detailError instanceof Error ? detailError.message : 'Unable to load this listing.')
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [detailListingId, selectedListing?.id])
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -236,7 +264,7 @@ function App() {
       const nextSession = { token: result.access_token, user: result.user }
       localStorage.setItem('uninest.session', JSON.stringify(nextSession))
       setSession(nextSession)
-      goTo(result.user.role === 'owner' ? 'owner' : result.user.role === 'admin' ? 'admin' : 'browse')
+      goTo(homePage(result.user.role))
       setWelcomeUser(result.user)
       setRefreshKey((value) => value + 1)
     } catch (authError) {
@@ -504,7 +532,7 @@ function App() {
       <main>
         {error && <div className="alert alert-error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
         {notice && <div className="alert alert-success" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
-        {loading && <div className="loading-bar" aria-label="Loading" />}
+        {(loading || detailLoading) && <div className="loading-bar" aria-label="Loading" />}
 
         {page === 'browse' && (
           <>
@@ -556,15 +584,15 @@ function App() {
                 ? <div className="empty-state"><div className="empty-icon">⌂</div><h3>No places found yet</h3><p>Try another area or budget. Verified listings will appear here.</p></div>
                 : <div className="listing-grid">{listings.map((listing, index) => (
                   <article className="listing-card" key={listing.id}>
-                    <button className={`listing-image image-tone-${index % 4}`} onClick={() => { setSelectedListing(listing); setPage('detail') }} aria-label={`View ${listing.title}`}>
+                    <button className={`listing-image image-tone-${index % 4}`} onClick={() => openListing(listing)} aria-label={`View ${listing.title}`}>
                       <ListingCover listing={listing} />
                       <span className="verified-chip"><span>✓</span> Verified</span>
                     </button>
                     <div className="listing-card-body">
                       <div className="listing-card-top"><span className="listing-type">{listing.accommodation_type}</span><span className="listing-capacity">{listing.rooms?.length ?? listing.bedrooms} rooms · {listing.capacity} seats</span></div>
-                      <button className="listing-title" onClick={() => { setSelectedListing(listing); setPage('detail') }}>{listing.title}</button>
+                      <button className="listing-title" onClick={() => openListing(listing)}>{listing.title}</button>
                       <p className="listing-location"><span>⌖</span> {listing.area}, {listing.city}</p>
-                      <div className="listing-card-footer"><strong>{money(listing.rent_per_month)}<small> / seat / month</small></strong><button aria-label={`See ${listing.title}`} onClick={() => { setSelectedListing(listing); setPage('detail') }}>View <span>→</span></button></div>
+                      <div className="listing-card-footer"><strong>{money(listing.rent_per_month)}<small> / seat / month</small></strong><button aria-label={`See ${listing.title}`} onClick={() => openListing(listing)}>View <span>→</span></button></div>
                     </div>
                   </article>
                 ))}</div>}
@@ -573,21 +601,21 @@ function App() {
           </>
         )}
 
-        {page === 'detail' && selectedListing && (
+        {page === 'detail' && detailListing && (
           <section className="content-section detail-section">
             <button className="back-link" onClick={() => goTo('browse')}>← Back to places</button>
             <div className="detail-layout">
               <article className="detail-main">
                 <div className="detail-image">
-                  <ListingCover listing={selectedListing} detail />
+                  <ListingCover listing={detailListing} detail />
                   <span className="verified-chip"><span>✓</span> Verified listing</span>
                 </div>
-                <div className="detail-title-row"><div><span className="listing-type">{selectedListing.accommodation_type}</span><h1>{selectedListing.title}</h1><p className="listing-location">⌖ {selectedListing.address}, {selectedListing.area}, {selectedListing.city}</p></div><strong className="detail-price">{money(selectedListing.rent_per_month)}<small>/seat/month</small></strong></div>
-                <div className="detail-facts"><span>{selectedListing.rooms?.length ?? selectedListing.bedrooms} rooms</span><span>{selectedListing.bathrooms} bathrooms</span><span>{selectedListing.capacity} seats total</span></div>
-                {selectedListing.rooms?.length > 0 && <><h2>Rooms and seats</h2><div className="amenities">{selectedListing.rooms.map((room) => <span key={room.id}>{room.name}: {room.seat_count} seats</span>)}</div></>}
-                <h2>About this place</h2><p className="detail-description">{selectedListing.description}</p>
-                {selectedListing.amenities.length > 0 && <><h2>What this place offers</h2><div className="amenities">{selectedListing.amenities.map((amenity) => <span key={amenity}>✓ {amenity}</span>)}</div></>}
-                {selectedListing.university_names.length > 0 && <p className="nearby-schools"><strong>Near:</strong> {selectedListing.university_names.join(' · ')}</p>}
+                <div className="detail-title-row"><div><span className="listing-type">{detailListing.accommodation_type}</span><h1>{detailListing.title}</h1><p className="listing-location">⌖ {detailListing.address}, {detailListing.area}, {detailListing.city}</p></div><strong className="detail-price">{money(detailListing.rent_per_month)}<small>/seat/month</small></strong></div>
+                <div className="detail-facts"><span>{detailListing.rooms?.length ?? detailListing.bedrooms} rooms</span><span>{detailListing.bathrooms} bathrooms</span><span>{detailListing.capacity} seats total</span></div>
+                {detailListing.rooms?.length > 0 && <><h2>Rooms and seats</h2><div className="amenities">{detailListing.rooms.map((room) => <span key={room.id}>{room.name}: {room.seat_count} seats</span>)}</div></>}
+                <h2>About this place</h2><p className="detail-description">{detailListing.description}</p>
+                {detailListing.amenities.length > 0 && <><h2>What this place offers</h2><div className="amenities">{detailListing.amenities.map((amenity) => <span key={amenity}>✓ {amenity}</span>)}</div></>}
+                {detailListing.university_names.length > 0 && <p className="nearby-schools"><strong>Near:</strong> {detailListing.university_names.join(' · ')}</p>}
               </article>
               <aside className="booking-card">
                 <span className="eyebrow">MAKE IT YOURS</span><h2>Request this place</h2>
@@ -603,6 +631,13 @@ function App() {
                 <div className="booking-note">No payment is taken online. A request is not a confirmed tenancy.</div>
               </aside>
             </div>
+          </section>
+        )}
+
+        {page === 'detail' && !detailListing && !detailLoading && (
+          <section className="content-section detail-section">
+            <button className="back-link" onClick={() => goTo('browse')}>← Back to places</button>
+            <div className="empty-state"><div className="empty-icon">⌂</div><h3>This place isn’t available</h3><p>It may have been removed or is no longer taking requests.</p></div>
           </section>
         )}
 
@@ -706,47 +741,6 @@ function App() {
         </>}
       </dialog>
     </div>
-  )
-}
-
-function ListingCover({ listing, detail = false }: { listing: Listing; detail?: boolean }) {
-  const [imageFailed, setImageFailed] = useState(false)
-  const initial = listing.accommodation_type === 'hostel' ? 'H' : listing.accommodation_type === 'room' ? 'R' : 'A'
-
-  if (listing.image_urls[0] && !imageFailed) {
-    return <img src={listingImageUrl(listing.image_urls[0])} alt={listing.title} onError={() => setImageFailed(true)} />
-  }
-  if (detail) {
-    return <div className="detail-placeholder"><span>{listing.accommodation_type}</span><strong>{listing.area}</strong></div>
-  }
-  return <span className="image-initial">{initial}</span>
-}
-
-function BookingCard({ booking, onChange, ownerView = false }: {
-  booking: Booking
-  onChange: (status: 'approved' | 'rejected' | 'cancelled') => void
-  ownerView?: boolean
-}) {
-  return (
-    <article className="booking-item">
-      <div className="booking-item-header"><div><span className="eyebrow">REQUEST {booking.id.slice(-6).toUpperCase()}</span><h3>{booking.listing_title ?? 'Removed listing'}</h3><p className="booking-price">{money(booking.monthly_rent_snapshot)}<small> / month</small></p></div><span className={`status-pill status-${booking.status}`}>{booking.status}</span></div>
-      <div className="booking-meta"><span>Move-in {booking.move_in_date}</span><span>{booking.duration_months} month{booking.duration_months === 1 ? '' : 's'}</span><span>Deposit {money(booking.security_deposit_snapshot)}</span></div>
-      {ownerView && booking.student_name && <p className="booking-student">Requested by <strong>{booking.student_name}</strong>{' · '}<a href={`mailto:${booking.student_email}`}>{booking.student_email}</a>{booking.student_phone && <>{' · '}<a href={`tel:${booking.student_phone}`}>{booking.student_phone}</a></>}</p>}
-      {booking.status === 'approved' && booking.room_name && booking.seat_number && <p className="assigned-seat">Assigned: {booking.room_name}, seat {booking.seat_number}</p>}
-      {booking.resolution_note && <p className="review-note">{booking.resolution_note}</p>}
-      {booking.status === 'cancelled' && booking.cancelled_at && <p className="muted">Cancelled on {booking.cancelled_at.slice(0, 10)}</p>}
-      {booking.student_message && <p className="booking-message">“{booking.student_message}”</p>}
-      <p className="booking-estimate">Commission estimate: {money(booking.commission_amount_snapshot)} ({Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent). No online payment is collected.</p>
-      {booking.status === 'pending' && <div className="booking-actions">
-        {ownerView
-          ? <><button className="button button-primary button-small" onClick={() => onChange('approved')}>Approve</button><button className="button button-outline button-small" onClick={() => onChange('rejected')}>Reject</button></>
-          : <button className="text-button cancel-booking" onClick={() => onChange('cancelled')}>Cancel request</button>}
-      </div>}
-      {booking.status === 'approved' && (ownerView || booking.move_in_date > localDateString()) && <div className="booking-actions">
-        <button className="text-button cancel-booking" onClick={() => onChange('cancelled')}>Cancel booking</button>
-      </div>}
-      {!ownerView && booking.status === 'approved' && booking.move_in_date <= localDateString() && <p className="muted">After move-in, contact the property owner or UniNest admin to cancel.</p>}
-    </article>
   )
 }
 

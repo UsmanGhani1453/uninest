@@ -24,7 +24,7 @@ uvicorn app.main:app --reload
 ```
 
 Open:
-- API docs: http://127.0.0.1:8000/docs
+- API docs: http://127.0.0.1:8000/docs (click **Authorize** and enter your email as the username to try protected endpoints)
 - Health: http://127.0.0.1:8000/health
 - Mailpit: http://localhost:8025
 

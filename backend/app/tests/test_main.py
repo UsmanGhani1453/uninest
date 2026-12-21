@@ -910,3 +910,29 @@ def test_duplicate_signup_race_returns_conflict(monkeypatch):
         monkeypatch.setattr(User, "find_one", no_existing_user)
         second = client.post("/api/v1/auth/register", json=body)
         assert second.status_code == 409, second.text
+
+
+def test_docs_token_endpoint_accepts_form_login():
+    import jwt
+
+    with TestClient(app) as client:
+        email = f"swagger.{uuid4()}@example.com"
+        client.post(
+            "/api/v1/auth/register",
+            json={"full_name": "Swagger User", "email": email, "password": "SecurePass123!"},
+        )
+        wrong = client.post("/api/v1/auth/token", data={"username": email, "password": "WrongPass123!"})
+        assert wrong.status_code == 401
+
+        # Swagger's Authorize dialog sends a form with "username" and "password".
+        response = client.post("/api/v1/auth/token", data={"username": email.upper(), "password": "SecurePass123!"})
+        assert response.status_code == 200, response.text
+        token = response.json()["access_token"]
+        assert response.json()["token_type"] == "bearer"
+        assert set(jwt.decode(token, options={"verify_signature": False})) == {"sub", "exp"}
+
+        me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert me.status_code == 200 and me.json()["email"] == email
+
+        scheme = client.get("/openapi.json").json()["components"]["securitySchemes"]
+        assert scheme["OAuth2PasswordBearer"]["flows"]["password"]["tokenUrl"] == "/api/v1/auth/token"

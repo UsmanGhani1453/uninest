@@ -25,6 +25,11 @@ class UserResponse(BaseModel):
     is_verified: bool
 
 
+class OAuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -1,3 +1,11 @@
 # Local environment settings (copy backend/.env.example to backend/.env)
 .env
 !.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Photos uploaded through the running app
+backend/uploads/
