@@ -707,7 +707,9 @@
 
 .listing-card-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  min-width: 0;
 }
 
 .listing-card-top {
@@ -733,6 +735,16 @@
   font-size: 14px;
 }
 
+.listing-card-top .listing-location span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listing-card-top .listing-type {
+  flex: none;
+}
+
 .listing-card h3 {
   font-size: 17px;
   font-weight: 600;
@@ -740,7 +752,7 @@
 }
 
 .listing-title {
-  display: block;
+  display: -webkit-box;
   width: 100%;
   padding: 0;
   overflow: hidden;
@@ -748,9 +760,12 @@
   background: transparent;
   color: var(--text);
   font-weight: inherit;
+  line-height: inherit;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   cursor: pointer;
 }
 

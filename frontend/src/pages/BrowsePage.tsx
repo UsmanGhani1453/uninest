@@ -94,8 +94,8 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
                 <span className="verified-chip"><Icon name="shield" size={14} /> Verified</span>
               </button>
               <div className="listing-card-body">
-                <div className="listing-card-top"><span className="listing-type">{listing.accommodation_type}</span><span className="listing-location"><Icon name="pin" size={14} /> {listing.area}</span></div>
-                <h3><button className="listing-title" onClick={() => openListing(listing)}>{listing.title}</button></h3>
+                <div className="listing-card-top"><span className="listing-type">{listing.accommodation_type}</span><span className="listing-location"><Icon name="pin" size={14} /><span>{listing.area}</span></span></div>
+                <h3><button className="listing-title" title={listing.title} onClick={() => openListing(listing)}>{listing.title}</button></h3>
                 <p className="listing-capacity">{plural(listing.rooms?.length ?? listing.bedrooms, 'room')} · {plural(listing.capacity, 'seat')}</p>
                 <p className="listing-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
               </div>
