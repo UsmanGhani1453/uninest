@@ -69,21 +69,20 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
   return (
     <section className="dashboard-section content-section">
       <div className="dashboard-header">
-        <div><span className="eyebrow">OWNER SPACE</span><h1>Your listings & requests</h1><p>Manage your property details and respond to student requests.</p></div>
-        <span className="dashboard-avatar">{session.user.full_name.slice(0, 1).toUpperCase()}</span>
+        <div><h1>Owner dashboard</h1><p>Manage your listings and respond to student requests.</p></div>
       </div>
       <div className="dashboard-columns">
         <ListingEditor token={session.token} draft={draft} onDraftChange={onDraftChange} onSaved={reload} />
         <div className="dashboard-side">
           <section className="panel">
-            <div className="panel-heading"><div><span className="eyebrow">YOUR PROPERTIES</span><h2>My listings <span className="count-badge">{listings.length}</span></h2></div></div>
+            <div className="panel-heading"><h2>My listings <span className="count-badge">{listings.length}</span></h2></div>
             {listings.length === 0
               ? <p className="muted empty-inline">Your listings will show here after you submit them.</p>
               : <div className="manage-list">{listings.map((listing) => (
                 <article className="manage-item" key={listing.id}>
                   <div className="manage-item-main">
                     <strong>{listing.title}</strong>
-                    <span>{listing.area} · {money(listing.rent_per_month)}/seat/mo · {listing.capacity} seats</span>
+                    <span className="manage-item-meta">{listing.area} · {money(listing.rent_per_month)}/seat/mo · {listing.capacity} seats{listing.is_available ? '' : ' · Unavailable'}</span>
                     <span className={`status-pill ${listing.is_verified ? 'status-approved' : listing.is_rejected ? 'status-rejected' : 'status-pending'}`}>{listing.is_verified ? 'Verified' : listing.is_rejected ? 'Changes requested' : 'Under review'}</span>
                     {listing.verification_note && <small className="review-note">Admin note: {listing.verification_note}</small>}
                   </div>
@@ -95,7 +94,7 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
               ))}</div>}
           </section>
           <section className="panel">
-            <div className="panel-heading"><div><span className="eyebrow">STUDENT INTEREST</span><h2>Booking requests <span className="count-badge">{bookings.length}</span></h2></div></div>
+            <div className="panel-heading"><h2>Booking requests <span className="count-badge">{bookings.length}</span></h2></div>
             {bookings.length === 0
               ? <p className="muted empty-inline">Student booking requests will appear here.</p>
               : <div className="manage-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} ownerView />)}</div>}

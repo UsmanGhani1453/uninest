@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { api } from '../api/client'
 import type { Session } from '../app-context'
 import { useApp } from '../app-context'
+import { Icon } from '../components/Icon'
 import { messageOf } from '../format'
 
 export function AuthPage({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
@@ -34,24 +35,33 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (session: Session) => voi
 
   return (
     <section className="auth-section">
-      <div className="auth-illustration"><span className="eyebrow">WELCOME TO UNINEST</span><h1>A place to<br /><em>belong.</em></h1><p>Find a verified home near your campus and settle into student life.</p><div className="auth-illustration-mark">U</div></div>
       <div className="auth-card">
-        <div className="auth-tabs">
-          <button className={mode === 'login' ? 'selected' : ''} onClick={() => setMode('login')}>Sign in</button>
-          <button className={mode === 'register' ? 'selected' : ''} onClick={() => setMode('register')}>Create account</button>
+        <h1>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+        <p className="auth-subtitle">{mode === 'login' ? 'Sign in to manage your bookings and listings.' : 'Find a place near campus, or list your property.'}</p>
+        <div className="segmented" role="tablist" aria-label="Account">
+          <button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'selected' : ''} onClick={() => setMode('login')}>Sign in</button>
+          <button role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'selected' : ''} onClick={() => setMode('register')}>Create account</button>
         </div>
-        <h2>{mode === 'login' ? 'Welcome back' : 'Join the UniNest community'}</h2>
-        <p className="muted">{mode === 'login' ? 'Enter your details to continue.' : 'Create an account to find or list a place.'}</p>
         <form className="stacked-form" onSubmit={submit}>
           {mode === 'register' && <>
-            <label>Your name<input name="full_name" autoComplete="name" minLength={2} maxLength={100} placeholder="e.g. Ayesha Khan" required /></label>
-            <label className="role-choice">I am joining as<select value={role} onChange={(event) => setRole(event.target.value as 'student' | 'owner')}><option value="student">A student</option><option value="owner">A property owner</option></select></label>
+            <fieldset className="role-choice">
+              <legend>I’m joining as</legend>
+              <label className={role === 'student' ? 'selected' : ''}>
+                <input type="radio" name="role" value="student" checked={role === 'student'} onChange={() => setRole('student')} />
+                <Icon name="school" size={22} /><strong>Student</strong><span>Find and request a place</span>
+              </label>
+              <label className={role === 'owner' ? 'selected' : ''}>
+                <input type="radio" name="role" value="owner" checked={role === 'owner'} onChange={() => setRole('owner')} />
+                <Icon name="home" size={22} /><strong>Property owner</strong><span>List rooms and seats</span>
+              </label>
+            </fieldset>
+            <label>Full name<input name="full_name" autoComplete="name" minLength={2} maxLength={100} placeholder="Ayesha Khan" required /></label>
           </>}
-          <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>
+          <label>Email<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>
           <label>Password<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} maxLength={128} placeholder="At least 8 characters" required /></label>
-          <button className="button button-primary button-wide" disabled={loading}>{mode === 'login' ? 'Sign in' : 'Create account'} <span>→</span></button>
+          <button className="button button-primary button-wide button-large" disabled={loading}>{mode === 'login' ? 'Sign in' : 'Create account'}</button>
         </form>
-        <button className="back-link auth-back" onClick={() => goTo('browse')}>← Browse without signing in</button>
+        <button className="back-link auth-back" onClick={() => goTo('browse')}>Browse without signing in</button>
       </div>
     </section>
   )

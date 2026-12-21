@@ -3,6 +3,7 @@ import { setUnauthorizedHandler } from './api/client'
 import type { Listing, User } from './api/client'
 import { AppContext } from './app-context'
 import type { AppActions, Session } from './app-context'
+import { Brand } from './components/Brand'
 import { Header } from './components/Header'
 import { WelcomeDialog } from './components/WelcomeDialog'
 import { emptyListingDraft } from './listing-form'
@@ -116,8 +117,8 @@ function App() {
       <div className="app-shell">
         <Header page={page} onSignOut={signOut} />
         <main>
-          {error && <div className="alert alert-error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
-          {notice && <div className="alert alert-success" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
+          {error && <div className="alert alert-error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
+          {notice && <div className="alert alert-success" role="status"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
           {loading && <div className="loading-bar" aria-label="Loading" />}
 
           {page === 'browse' && (
@@ -143,9 +144,11 @@ function App() {
           {page === 'admin' && session?.user.role === 'admin' && <AdminPage session={session} />}
         </main>
         <footer className="site-footer">
-          <button className="brand footer-brand" onClick={() => goTo('browse')}><span className="brand-mark">U</span><span>UniNest<span className="brand-dot">.</span></span></button>
-          <span>Find your space. Find your people.</span>
-          <span>Made for Lahore students</span>
+          <div className="site-footer-inner">
+            <Brand onClick={() => goTo('browse')} />
+            <span>Verified student housing in Lahore</span>
+            <span>No payments are taken online</span>
+          </div>
         </footer>
         <WelcomeDialog user={welcomeUser} onClose={() => setWelcomeUser(null)} />
       </div>

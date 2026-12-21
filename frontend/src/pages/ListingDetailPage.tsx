@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError, api } from '../api/client'
 import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
+import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
 import { localDateString, messageOf, money } from '../format'
 
@@ -58,44 +59,61 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
     if (!missing) return <div className="loading-bar" aria-label="Loading" />
     return (
       <section className="content-section detail-section">
-        <button className="back-link" onClick={() => goTo('browse')}>← Back to places</button>
-        <div className="empty-state"><div className="empty-icon">⌂</div><h3>This place isn’t available</h3><p>It may have been removed or is no longer taking requests.</p></div>
+        <button className="back-link" onClick={() => goTo('browse')}><Icon name="arrowLeft" size={16} /> Back to places</button>
+        <div className="empty-state"><div className="empty-icon"><Icon name="home" size={24} /></div><h3>This place isn’t available</h3><p>It may have been removed or is no longer taking requests.</p></div>
       </section>
     )
   }
 
+  const roomCount = listing.rooms?.length ?? listing.bedrooms
+
   return (
     <section className="content-section detail-section">
-      <button className="back-link" onClick={() => goTo('browse')}>← Back to places</button>
+      <button className="back-link" onClick={() => goTo('browse')}><Icon name="arrowLeft" size={16} /> Back to places</button>
+      <div className="detail-heading">
+        <h1>{listing.title}</h1>
+        <p className="detail-subtitle">
+          <span className="verified-inline"><Icon name="shield" size={16} /> Verified</span>
+          <span><Icon name="pin" size={16} /> {listing.address}, {listing.area}, {listing.city}</span>
+        </p>
+      </div>
+      <div className="detail-image"><ListingCover listing={listing} detail /></div>
       <div className="detail-layout">
         <article className="detail-main">
-          <div className="detail-image">
-            <ListingCover listing={listing} detail />
-            <span className="verified-chip"><span>✓</span> Verified listing</span>
+          <div className="detail-summary">
+            <h2>{listing.accommodation_type[0].toUpperCase() + listing.accommodation_type.slice(1)} in {listing.area}</h2>
+            <ul className="detail-facts">
+              <li><Icon name="bed" /> {roomCount} {roomCount === 1 ? 'room' : 'rooms'}</li>
+              <li><Icon name="bath" /> {listing.bathrooms} {listing.bathrooms === 1 ? 'bathroom' : 'bathrooms'}</li>
+              <li><Icon name="users" /> {listing.capacity} seats</li>
+            </ul>
           </div>
-          <div className="detail-title-row">
-            <div><span className="listing-type">{listing.accommodation_type}</span><h1>{listing.title}</h1><p className="listing-location">⌖ {listing.address}, {listing.area}, {listing.city}</p></div>
-            <strong className="detail-price">{money(listing.rent_per_month)}<small>/seat/month</small></strong>
-          </div>
-          <div className="detail-facts"><span>{listing.rooms?.length ?? listing.bedrooms} rooms</span><span>{listing.bathrooms} bathrooms</span><span>{listing.capacity} seats total</span></div>
-          {listing.rooms?.length > 0 && <><h2>Rooms and seats</h2><div className="amenities">{listing.rooms.map((room) => <span key={room.id}>{room.name}: {room.seat_count} seats</span>)}</div></>}
-          <h2>About this place</h2><p className="detail-description">{listing.description}</p>
-          {listing.amenities.length > 0 && <><h2>What this place offers</h2><div className="amenities">{listing.amenities.map((amenity) => <span key={amenity}>✓ {amenity}</span>)}</div></>}
-          {listing.university_names.length > 0 && <p className="nearby-schools"><strong>Near:</strong> {listing.university_names.join(' · ')}</p>}
+          <div className="detail-block"><h2>About this place</h2><p className="detail-description">{listing.description}</p></div>
+          {listing.rooms?.length > 0 && <div className="detail-block"><h2>Rooms and seats</h2><ul className="room-list">{listing.rooms.map((room) => <li key={room.id}><Icon name="bed" /><span><strong>{room.name}</strong>{room.seat_count} {room.seat_count === 1 ? 'seat' : 'seats'}</span></li>)}</ul></div>}
+          {listing.amenities.length > 0 && <div className="detail-block"><h2>What this place offers</h2><ul className="amenities">{listing.amenities.map((amenity) => <li key={amenity}><Icon name="check" /> {amenity}</li>)}</ul></div>}
+          {listing.university_names.length > 0 && <div className="detail-block"><h2>Nearby universities</h2><ul className="amenities">{listing.university_names.map((university) => <li key={university}><Icon name="school" /> {university}</li>)}</ul></div>}
         </article>
-        <aside className="booking-card">
-          <span className="eyebrow">MAKE IT YOURS</span><h2>Request this place</h2>
-          <p>Request a seat at the monthly price shown. The owner approves the request and UniNest assigns the first available seat across the rooms.</p>
+        <aside className="booking-card" id="booking-card">
+          <p className="booking-card-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
+          {listing.security_deposit > 0 && <p className="booking-card-deposit">{money(listing.security_deposit)} security deposit</p>}
           {session?.user.role === 'student'
             ? <form className="stacked-form" onSubmit={submitBooking}>
-              <label>Move-in date<input name="move_in_date" type="date" min={localDateString()} required /></label>
-              <label>Length of stay<select name="duration_months" defaultValue="6"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option><option value="24">24 months</option></select></label>
+              <div className="form-row">
+                <label>Move-in date<input name="move_in_date" type="date" min={localDateString()} required /></label>
+                <label>Stay<select name="duration_months" defaultValue="6"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option><option value="24">24 months</option></select></label>
+              </div>
               <label>Message to owner<textarea name="student_message" rows={3} maxLength={1000} placeholder="Introduce yourself or ask a question" /></label>
-              <button className="button button-primary button-wide" disabled={loading}>Send booking request</button>
+              <button className="button button-primary button-wide button-large" disabled={loading}>Request a seat</button>
             </form>
-            : <div className="sign-in-prompt"><p>Sign in as a student to request a booking.</p><button className="button button-primary button-wide" onClick={() => goTo('auth')}>Sign in to continue</button></div>}
-          <div className="booking-note">No payment is taken online. A request is not a confirmed tenancy.</div>
+            : session
+              ? <p className="sign-in-prompt">Only student accounts can request a seat.</p>
+              : <div className="sign-in-prompt"><button className="button button-primary button-wide button-large" onClick={() => goTo('auth')}>Sign in to request a seat</button><p>Booking requests are for student accounts.</p></div>}
+          <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved.</p>
         </aside>
+      </div>
+      <div className="mobile-booking-bar">
+        <p><strong>{money(listing.rent_per_month)}</strong><span>per seat / month</span></p>
+        <button className="button button-primary" onClick={() => document.getElementById('booking-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Request a seat</button>
       </div>
     </section>
   )

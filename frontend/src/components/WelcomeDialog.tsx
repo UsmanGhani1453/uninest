@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { User } from '../api/client'
+import { Icon } from './Icon'
 
 const roleMessages: Record<User['role'], string> = {
   student: 'Find your next place and keep track of your booking requests from your student space.',
@@ -30,8 +31,8 @@ export function WelcomeDialog({ user, onClose }: { user: User | null; onClose: (
       onClose={onClose}
     >
       {user && <>
-        <span className="eyebrow">WELCOME TO UNINEST</span>
-        <h2 id="welcome-title">Welcome, {user.full_name}!</h2>
+        <div className="welcome-icon" aria-hidden="true"><Icon name="home" size={26} /></div>
+        <h2 id="welcome-title">Welcome, {user.full_name.split(' ')[0]}</h2>
         <p>{roleMessages[user.role]}</p>
         <button className="button button-primary button-wide" autoFocus onClick={() => dialogRef.current?.close()}>
           Continue

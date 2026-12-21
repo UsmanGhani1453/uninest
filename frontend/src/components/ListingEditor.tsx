@@ -2,6 +2,7 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { api, listingImageUrl } from '../api/client'
 import { useApp } from '../app-context'
 import { messageOf } from '../format'
+import { Icon } from './Icon'
 import { emptyListingDraft, formToPayload } from '../listing-form'
 import type { ListingDraft, ListingForm } from '../listing-form'
 
@@ -92,7 +93,7 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
 
   return (
     <section className="panel listing-form-panel">
-      <div className="panel-heading"><div><span className="eyebrow">{editing ? 'UPDATE PROPERTY' : 'ADD A PROPERTY'}</span><h2>{editing ? 'Edit your listing' : 'List a place'}</h2></div></div>
+      <div className="panel-heading"><div><h2>{editing ? 'Edit listing' : 'Add a listing'}</h2><p className="muted">{editing ? editing.title : 'New listings appear after an admin verifies them.'}</p></div></div>
       <form className="stacked-form listing-form" onSubmit={submit}>
         <label>Listing title<input value={form.title} onChange={(event) => updateForm({ title: event.target.value })} minLength={5} maxLength={140} required placeholder="A welcoming room near campus" /></label>
         <label>Description<textarea value={form.description} onChange={(event) => updateForm({ description: event.target.value })} minLength={20} maxLength={5000} rows={4} required placeholder="Tell students what makes this place special" /></label>
@@ -116,7 +117,7 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
               {form.rooms.length > 1 && <button className="text-button remove-room" type="button" onClick={() => removeRoom(index)}>Remove</button>}
             </div>
           ))}
-          <button className="button button-outline button-small add-room" type="button" onClick={addRoom}>+ Add another room</button>
+          <button className="button button-secondary button-small add-room" type="button" onClick={addRoom}><Icon name="plus" size={16} /> Add room</button>
         </fieldset>
         <label>Nearby universities <small>Separate multiple values with commas</small><input value={form.university_names} onChange={(event) => updateForm({ university_names: event.target.value })} placeholder="UOL, GCU" /></label>
         <label>Amenities <small>Separate multiple values with commas</small><input value={form.amenities} onChange={(event) => updateForm({ amenities: event.target.value })} placeholder="WiFi, laundry, furnished" /></label>
@@ -137,9 +138,8 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
         </div>}
         <div className="form-actions">
           <button className="button button-primary" disabled={loading}>{loading ? 'Saving…' : editing ? 'Save changes' : 'Submit for review'}</button>
-          {editing && <button className="button button-outline" type="button" onClick={() => onDraftChange(emptyListingDraft)}>Cancel edit</button>}
+          {editing && <button className="button button-secondary" type="button" onClick={() => onDraftChange(emptyListingDraft)}>Cancel edit</button>}
         </div>
-        <p className="form-footnote">New or edited listings need admin verification before they appear publicly.</p>
       </form>
     </section>
   )

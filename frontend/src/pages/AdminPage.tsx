@@ -5,6 +5,7 @@ import type { Session } from '../app-context'
 import { useApp } from '../app-context'
 import { useBookingStatusUpdater } from '../booking-actions'
 import { BookingCard } from '../components/BookingCard'
+import { Icon } from '../components/Icon'
 import { messageOf, money } from '../format'
 import { useReload } from '../use-reload'
 
@@ -64,11 +65,11 @@ export function AdminPage({ session }: { session: Session }) {
   return (
     <section className="content-section dashboard-section">
       <div className="dashboard-header">
-        <div><span className="eyebrow">UNINEST OPERATIONS</span><h1>Listing review</h1><p>Check listing details before they become visible to students.</p></div>
+        <div><h1>Listing review</h1><p>Check listings before students can see them.</p></div>
         <span className="review-count">{pendingListings.length} awaiting review</span>
       </div>
       {pendingListings.length === 0
-        ? <div className="empty-state panel-empty"><div className="empty-icon">✓</div><h3>You’re all caught up</h3><p>There are no listings waiting for review.</p></div>
+        ? <div className="empty-state panel-empty"><div className="empty-icon"><Icon name="check" size={24} /></div><h3>You’re all caught up</h3><p>There are no listings waiting for review.</p></div>
         : <div className="admin-list">{pendingListings.map((listing) => (
           <article className="panel admin-card" key={listing.id}>
             <div className="admin-listing-copy">
@@ -85,13 +86,13 @@ export function AdminPage({ session }: { session: Session }) {
               <small>Owner ID: {listing.owner_id}</small>
             </div>
             <div className="admin-review-actions">
-              <button className="button button-primary" onClick={() => void reviewListing(listing, 'verify')}>✓ Verify listing</button>
-              <button className="button button-outline reject-button" onClick={() => void reviewListing(listing, 'reject')}>Request changes</button>
+              <button className="button button-primary" onClick={() => void reviewListing(listing, 'verify')}><Icon name="check" size={16} /> Verify listing</button>
+              <button className="button button-secondary reject-button" onClick={() => void reviewListing(listing, 'reject')}>Request changes</button>
             </div>
           </article>
         ))}</div>}
       <section className="panel admin-bookings-panel">
-        <div className="panel-heading"><div><span className="eyebrow">BOOKING MANAGEMENT</span><h2>Bookings <span className="count-badge">{bookings.length}</span></h2></div></div>
+        <div className="panel-heading"><h2>All bookings <span className="count-badge">{bookings.length}</span></h2></div>
         <p className="muted">Admins can cancel bookings at any time. Cancelling an approved booking releases its seat for the requested dates; no payment or refund is processed.</p>
         {bookings.length === 0
           ? <p className="muted empty-inline">There are no bookings to manage.</p>

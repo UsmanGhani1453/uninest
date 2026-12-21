@@ -4,6 +4,7 @@ import type { Notification } from '../api/client'
 import type { Session } from '../app-context'
 import { useApp } from '../app-context'
 import { messageOf } from '../format'
+import { Icon } from './Icon'
 
 export function NotificationsMenu({ session }: { session: Session }) {
   const { goTo, showError } = useApp()
@@ -67,13 +68,14 @@ export function NotificationsMenu({ session }: { session: Session }) {
   return (
     <div className="notification-menu">
       <button
-        className="button button-outline button-small notification-toggle"
+        className="icon-button notification-toggle"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={open}
         aria-controls="notification-panel"
         onClick={() => setOpen((isOpen) => !isOpen)}
       >
-        <span aria-hidden="true">🔔</span> Notifications
-        {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+        <Icon name="bell" size={20} />
+        {unreadCount > 0 && <span className="notification-count" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
       </button>
       {open && <section className="notification-panel" id="notification-panel" aria-label="Notifications">
         <div className="notification-panel-heading">
