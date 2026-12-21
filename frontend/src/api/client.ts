@@ -50,6 +50,8 @@ export type Listing = {
   /** Average star rating, or null before the first review. */
   rating?: number | null
   review_count?: number
+  /** Metres from the campus in a "near my university" search. */
+  distance_m?: number | null
 }
 
 export type Review = {
@@ -62,6 +64,8 @@ export type Review = {
   reviewer_name: string
   created_at: string
 }
+
+export type University = { name: string; short: string; lat: number; lng: number }
 
 export type ListingLocation = { lat: number; lng: number; approximate: boolean }
 export type NearbyKind = 'university' | 'metro' | 'park' | 'hospital' | 'shopping'
@@ -191,6 +195,7 @@ export const api = {
   createReview: (token: string, data: { booking_id: string; rating: number; comment: string }) =>
     request<Review>('/reviews', { method: 'POST', token, body: data }),
   areas: () => request<{ areas: string[]; attribution: string }>('/areas'),
+  universities: () => request<University[]>('/areas/universities'),
   myListings: (token: string) => request<Listing[]>('/listings/mine', { token }),
   createListing: (token: string, data: Record<string, unknown>) =>
     request<Listing>('/listings', { method: 'POST', token, body: data }),

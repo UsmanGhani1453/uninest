@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../api/client'
-import type { Listing } from '../api/client'
+import type { Listing, University } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
 import { RatingBadge } from '../components/Reviews'
-import { messageOf, money, plural } from '../format'
-import { searchParams } from '../search'
+import { distance, messageOf, money, plural } from '../format'
+import { emptySearch, searchParams } from '../search'
 import type { SearchFilters } from '../search'
 
 // The map library is large, so it loads only when the map view is opened.
@@ -32,14 +32,36 @@ type BrowsePageProps = {
   search: SearchFilters
   onSearchChange: (search: SearchFilters) => void
   appliedSearch: SearchFilters
-  onApplySearch: () => void
+  /** Runs the search; pass the filters when they changed in the same event, before state updates. */
+  onApplySearch: (next?: SearchFilters) => void
 }
+
+const DISTANCES = ['2', '5', '10']
 
 export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearch }: BrowsePageProps) {
   const { loading, setLoading, showError, openListing } = useApp()
   const [listings, setListings] = useState<Listing[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [universities, setUniversities] = useState<University[]>([])
+
+  useEffect(() => {
+    let active = true
+    // Only the campus picker needs this; search still works if it fails.
+    api.universities().then((result) => { if (active) setUniversities(result) }).catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const campus = universities.find((university) => university.name === appliedSearch.near) ?? null
+
+  /** Campus and distance apply as soon as they're picked. */
+  function applyNow(change: Partial<SearchFilters>) {
+    const next = { ...search, ...change }
+    onSearchChange(next)
+    onApplySearch(next)
+  }
   // Remembered for the session, so coming back from a listing keeps the same view.
   const [view, setView] = useState<'list' | 'map'>(() => (sessionStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'))
 
@@ -121,6 +143,25 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
             </label>
             <button className="search-submit" type="submit" aria-label="Search places"><Icon name="search" size={20} /><span>Search</span></button>
           </form>
+          <div className="near-row">
+            <label className="near-field">
+              <Icon name="school" size={18} />
+              <span className="visually-hidden">Near university</span>
+              <select value={search.near} onChange={(event) => applyNow({ near: event.target.value, within_km: event.target.value ? search.within_km : '' })}>
+                <option value="">Near my university…</option>
+                {universities.map((university) => <option key={university.name} value={university.name}>{university.name} ({university.short})</option>)}
+              </select>
+            </label>
+            {search.near && (
+              <label className="near-field">
+                <span className="visually-hidden">Distance from campus</span>
+                <select value={search.within_km} onChange={(event) => applyNow({ within_km: event.target.value })}>
+                  <option value="">Any distance</option>
+                  {DISTANCES.map((km) => <option key={km} value={km}>Within {km} km</option>)}
+                </select>
+              </label>
+            )}
+          </div>
           <ul className="trust-row">
             <li><Icon name="shield" size={16} /> Every listing reviewed</li>
             <li><Icon name="school" size={16} /> Near major campuses</li>
@@ -132,9 +173,10 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
       <section className="content-section listings-section" aria-labelledby="results-title">
         <div className="section-heading">
           <div className="results-title">
-            <h2 id="results-title">Places to stay</h2>
+            <h2 id="results-title">{campus ? `Places near ${campus.short}` : 'Places to stay'}</h2>
             {!loading && <span className="result-count">{hasMore ? `${listings.length}+ places` : plural(listings.length, 'place')}</span>}
           </div>
+          {campus && <button className="text-button clear-near" onClick={() => applyNow({ near: '', within_km: '' })}>Clear university</button>}
           <div className="view-switch" role="group" aria-label="Show results as">
             <button aria-pressed={view === 'list'} onClick={() => changeView('list')}><Icon name="list" size={16} /> List</button>
             <button aria-pressed={view === 'map'} onClick={() => changeView('map')}><Icon name="map" size={16} /> Map</button>
@@ -142,15 +184,16 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
         </div>
         {showMap && <>
           <Suspense fallback={<div className="listing-map listing-map-browse map-loading" />}>
-            <ListingMap variant="browse" listings={listings} onOpen={openListing} />
+            <ListingMap variant="browse" listings={listings} onOpen={openListing} campus={campus} />
           </Suspense>
           <p className="map-note">
             Pins show each listing’s area, not its exact building.
             {unplaced > 0 && ` ${plural(unplaced, 'place')} with an area we can’t map ${unplaced === 1 ? 'is' : 'are'} only in the list.`}
           </p>
         </>}
+        {campus && listings.length > 0 && <p className="map-note near-note">Nearest first, measured in a straight line from {campus.name} to the centre of each place’s area. Places in areas we can’t map aren’t included.</p>}
         {!showMap && (listings.length === 0 && !loading
-          ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>Try a different area or a wider budget.</p></div>
+          ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>{campus ? `Try a wider distance from ${campus.short}, or a different budget.` : 'Try a different area or a wider budget.'}</p>{Object.values(appliedSearch).some(Boolean) && <button className="button button-secondary" onClick={() => applyNow(emptySearch)}>Clear all filters</button>}</div>
           : <div className="listing-grid">{listings.map((listing) => (
             <article className="listing-card" key={listing.id}>
               <button className="listing-image" onClick={() => openListing(listing)} aria-label={`View ${listing.title}`} tabIndex={-1}>
@@ -160,6 +203,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
               <div className="listing-card-body">
                 <div className="listing-card-top"><span className="listing-type">{listing.accommodation_type}</span><span className="listing-location"><Icon name="pin" size={14} /><span>{listing.area}</span></span></div>
                 <h3><button className="listing-title" title={listing.title} onClick={() => openListing(listing)}>{listing.title}</button></h3>
+                {listing.distance_m != null && campus && <p className="listing-distance"><Icon name="school" size={14} /> {distance(listing.distance_m)} from {campus.short}</p>}
                 <p className="listing-capacity">{plural(listing.rooms?.length ?? listing.bedrooms, 'room')} · {plural(listing.capacity, 'seat')}</p>
                 <div className="listing-card-bottom">
                   <p className="listing-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>

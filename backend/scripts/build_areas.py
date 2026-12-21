@@ -33,6 +33,37 @@ ALIASES = {
     "New Campus": "way/316465315",  # University of the Punjab, New Campus
     "DHA": "node/304964736",  # Defence Housing Authority
 }
+# The campuses students pick from. OpenStreetMap's university list also holds car parks, offices and
+# single departments, so only these are used: (name shown, short name, name in OpenStreetMap).
+CAMPUSES = [
+    ("University of the Punjab, New Campus", "PU New Campus", "University Of The Punjab"),
+    ("University of the Punjab, Old Campus", "PU Old Campus", "Punjab University"),
+    ("UET Lahore, Main Campus", "UET", "University Of Engineering And Technology"),
+    ("UET Lahore, KSK Campus", "UET KSK", "University Of Engineering And Technology, New Campus"),
+    ("Lahore University of Management Sciences", "LUMS", "Lahore University Of Management Sciences"),
+    ("Government College University", "GCU", "Government College University"),
+    ("FAST-NUCES Lahore", "FAST", "FAST University Lahore Campus"),
+    ("COMSATS University Lahore", "COMSATS", "COMSATS Institute Of Information Technology"),
+    ("University of Central Punjab", "UCP", "University Of Central Punjab"),
+    ("The University of Lahore", "UOL", "The University Of Lahore"),
+    ("Forman Christian College University", "FCCU", "Forman Christian College University"),
+    ("Information Technology University", "ITU", "Information Technology University (ITU)"),
+    ("King Edward Medical University", "KEMU", "King Edward Medical University"),
+    ("Fatima Jinnah Medical University", "FJMU", "Fatima Jinnah Medical University"),
+    ("Lahore College for Women University", "LCWU", "Lahore College For Women University"),
+    ("University of Education, Lower Mall Campus", "UE", "University Of Education - Lower Mall Campus"),
+    ("University of Veterinary and Animal Sciences", "UVAS", "University Of Veterinary And Animal Sciences"),
+    ("University of Home Economics", "UHE", "University Of Home Economics"),
+    ("National University of Modern Languages, Lahore", "NUML", "National University Of Modern Languages, Lahore"),
+    ("Beaconhouse National University", "BNU", "Beaconhouse National University"),
+    ("Riphah International University", "Riphah", "Riphah International University"),
+    ("University of South Asia", "USA", "University Of South Asia"),
+    ("Lahore Garrison University", "LGU", "Lahore Garission University"),
+    ("Lahore Leads University", "LLU", "Lahore Leads University"),
+    ("Imperial University", "IU", "Imperial University"),
+    ("Virtual University of Pakistan", "VU", "Virtual University Of Pakistan"),
+]
+
 # What a listing page shows as nearby, and the GharMap kinds that feed each one.
 NEARBY_KINDS = {"metro": ("metro", "rail"), "park": ("park",), "hospital": ("hospital",), "shopping": ("shopping",)}
 
@@ -99,7 +130,15 @@ def build() -> dict:
         label: [p for p in pois if p["k"] in kinds and p.get("name")]
         for label, kinds in NEARBY_KINDS.items()
     }
-    groups["university"] = universities
+    by_name = {university["name"]: university for university in universities}
+    missing = [osm_name for _, _, osm_name in CAMPUSES if osm_name not in by_name]
+    if missing:
+        raise SystemExit(f"Not in lahore_places.json: {missing}")
+    campuses = [
+        {"name": name, "short": short, "lat": by_name[osm_name]["lat"], "lng": by_name[osm_name]["lng"]}
+        for name, short, osm_name in CAMPUSES
+    ]
+    groups["university"] = campuses
 
     areas = []
     for _, area in sorted(chosen.values(), key=lambda item: item[1]["name"].lower()):
@@ -112,7 +151,7 @@ def build() -> dict:
         "attribution": "© OpenStreetMap contributors",
         "licence": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/)",
         "areas": areas,
-        "universities": sorted(universities, key=lambda u: u["name"].lower()),
+        "universities": sorted(campuses, key=lambda u: u["name"].lower()),
     }
 
 

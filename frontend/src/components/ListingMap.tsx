@@ -3,7 +3,7 @@ import { LngLatBounds, MapLibreMap, Marker, NavigationControl, setWorkerUrl } fr
 import type { GeoJSONSourceSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { Listing, ListingLocation } from '../api/client'
+import type { Listing, ListingLocation, University } from '../api/client'
 import { money } from '../format'
 import { ListingCover } from './ListingCover'
 import { RatingBadge } from './Reviews'
@@ -50,7 +50,7 @@ function shortPrice(rent: number) {
 }
 
 type ListingMapProps =
-  | { variant: 'browse'; listings: Listing[]; onOpen: (listing: Listing) => void }
+  | { variant: 'browse'; listings: Listing[]; onOpen: (listing: Listing) => void; campus?: University | null }
   | { variant: 'detail'; listing: Listing & { location: ListingLocation } }
 
 export default function ListingMap(props: ListingMapProps) {
@@ -60,6 +60,7 @@ export default function ListingMap(props: ListingMapProps) {
   const [failed, setFailed] = useState(false)
   const detail = props.variant === 'detail' ? props.listing : null
   const listings = props.variant === 'browse' ? props.listings : null
+  const campus = props.variant === 'browse' ? props.campus ?? null : null
   // The map is created once; a detail map is keyed by listing, so its first listing is the one it shows.
   const initialDetail = useRef(detail)
 
@@ -111,8 +112,17 @@ export default function ListingMap(props: ListingMapProps) {
       })
       return new Marker({ element }).setLngLat(point).addTo(map)
     })
-    if (placed.length > 0) {
-      const bounds = placed.reduce((box, [, point]) => box.extend(point), new LngLatBounds(placed[0][1], placed[0][1]))
+    // In a "near my university" search, pin the campus too and keep it in view.
+    if (campus) {
+      const element = document.createElement('div')
+      element.className = 'map-campus-pin'
+      element.textContent = campus.short
+      element.title = campus.name
+      markers.push(new Marker({ element }).setLngLat([campus.lng, campus.lat]).addTo(map))
+    }
+    const points = [...placed.map(([, point]) => point), ...(campus ? [[campus.lng, campus.lat] as [number, number]] : [])]
+    if (points.length > 0) {
+      const bounds = points.reduce((box, point) => box.extend(point), new LngLatBounds(points[0], points[0]))
       map.fitBounds(bounds, { padding: 70, maxZoom: 13.5, duration: 0 })
     }
     // A new search may drop the listing whose card is open.
@@ -123,7 +133,7 @@ export default function ListingMap(props: ListingMapProps) {
       markers.forEach((marker) => marker.remove())
       map.off('click', deselect)
     }
-  }, [listings])
+  }, [listings, campus])
 
   // Detail: a home pin at the area's point.
   const pinLat = detail?.location.lat

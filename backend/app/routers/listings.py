@@ -9,7 +9,7 @@ from app.models.listing import Listing, ListingRoom
 from app.models.user import User
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
-from app.services.areas import find_area
+from app.services.areas import distance_m, find_area, find_university
 from app.services.ratings import RatingSummary, rating_summaries
 from app.services.storage import save_image, uploaded_file_path
 
@@ -51,9 +51,17 @@ async def search_listings(
     accommodation_type: str | None = None,
     min_rent: float | None = Query(default=None, ge=0),
     max_rent: float | None = Query(default=None, ge=0),
+    near: str | None = Query(default=None, description="A campus name from GET /areas; results come nearest first"),
+    within_km: float | None = Query(default=None, gt=0, le=50, description="With near: only places this close"),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
 ):
+    campus = None
+    if near and near.strip():
+        campus = find_university(near)
+        if campus is None:
+            raise HTTPException(status_code=422, detail="Choose a university from the list.")
+
     filters: list = [
         Listing.is_available == True,
         Listing.is_verified == True,
@@ -82,8 +90,25 @@ async def search_listings(
             {"university_names": pattern},
         ]})
 
-    items = await Listing.find(*filters).sort(-Listing.created_at).skip(skip).limit(limit).to_list()
-    return await to_responses(items)
+    query = Listing.find(*filters).sort(-Listing.created_at)
+    if campus is None:
+        return await to_responses(await query.skip(skip).limit(limit).to_list())
+
+    # Distance comes from each listing's area, so sort here; fine for the city-sized catalogue UniNest serves.
+    placed = []
+    for item in await query.to_list():
+        area = find_area(item.area)
+        if area is None:
+            continue
+        metres = distance_m(campus["lat"], campus["lng"], area["lat"], area["lng"])
+        if within_km is None or metres <= within_km * 1000:
+            placed.append((metres, item))
+    placed.sort(key=lambda pair: pair[0])  # stable, so equal distances stay newest first
+    page = placed[skip:skip + limit]
+    responses = await to_responses([item for _, item in page])
+    for response, (metres, _) in zip(responses, page):
+        response.distance_m = int(round(metres, -1))
+    return responses
 
 
 @router.get("/mine", response_model=list[ListingResponse])

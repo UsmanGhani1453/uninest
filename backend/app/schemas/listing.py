@@ -117,3 +117,5 @@ class ListingResponse(BaseModel):
     # Average star rating from students' reviews; None until the first review.
     rating: float | None = None
     review_count: int = 0
+    # Straight-line metres from the campus in a "near" search; None in other responses.
+    distance_m: int | None = None

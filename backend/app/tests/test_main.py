@@ -1054,3 +1054,35 @@ def test_reviews_show_ratings_names_and_reviewed_bookings():
         assert in_search[listing_id]["review_count"] == 2
         owners_view = client.get("/api/v1/bookings/owner", headers=owner).json()
         assert all(item["has_review"] for item in owners_view)
+
+
+def test_near_university_search_sorts_by_distance_and_skips_unmapped_areas():
+    with TestClient(app) as client:
+        marker = uuid4().hex[:10]
+        _, (far, close, unmapped, middle) = _owner_with_verified_listings(client, [
+            {"title": f"Far {marker}", "area": "DHA"},
+            {"title": f"Close {marker}", "area": "Anarkali"},
+            {"title": f"Unmapped {marker}", "area": "Nowhere Special"},
+            {"title": f"Middle {marker}", "area": "Gulberg"},
+        ])
+        campus = "university of the punjab, old campus"
+        found = client.get("/api/v1/listings", params={"q": marker, "near": campus, "limit": 100})
+        assert found.status_code == 200, found.text
+        assert [item["id"] for item in found.json()] == [close, middle, far]
+        distances = [item["distance_m"] for item in found.json()]
+        assert distances == sorted(distances) and distances[0] < 1000
+
+        nearby_only = client.get("/api/v1/listings", params={"q": marker, "near": campus, "within_km": 8})
+        assert [item["id"] for item in nearby_only.json()] == [close, middle]
+        paged = client.get("/api/v1/listings", params={"q": marker, "near": campus, "skip": 1, "limit": 1})
+        assert [item["id"] for item in paged.json()] == [middle]
+
+        plain = client.get("/api/v1/listings", params={"q": marker, "limit": 100}).json()
+        assert unmapped in [item["id"] for item in plain]
+        assert all(item["distance_m"] is None for item in plain)
+
+        unknown = client.get("/api/v1/listings", params={"near": "Hogwarts"})
+        assert unknown.status_code == 422
+        campuses = {u["name"]: u for u in client.get("/api/v1/areas/universities").json()}
+        assert campuses["Lahore University of Management Sciences"]["short"] == "LUMS"
+        assert 31.4 < campuses["Lahore University of Management Sciences"]["lat"] < 31.5

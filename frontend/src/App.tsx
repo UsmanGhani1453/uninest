@@ -126,7 +126,7 @@ function App() {
               search={search}
               onSearchChange={setSearch}
               appliedSearch={appliedSearch}
-              onApplySearch={() => setAppliedSearch(search)}
+              onApplySearch={(next) => setAppliedSearch(next ?? search)}
             />
           )}
           {page === 'detail' && route.listingId && (

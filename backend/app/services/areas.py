@@ -5,6 +5,7 @@ location is its area's point, and the listing response marks it as approximate.
 """
 
 import json
+import math
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -39,3 +40,22 @@ def area_names() -> list[str]:
 
 def attribution() -> str:
     return _data()["attribution"]
+
+
+def universities() -> list[dict]:
+    """Main Lahore campuses: name, short name ("LUMS") and map point."""
+    return _data()["universities"]
+
+
+def find_university(name: str) -> dict | None:
+    """A campus by its full name, ignoring case."""
+    wanted = normalize(name)
+    return next((u for u in universities() if normalize(u["name"]) == wanted), None)
+
+
+def distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Straight-line (great-circle) distance in metres."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * 6_371_000 * math.asin(math.sqrt(a))

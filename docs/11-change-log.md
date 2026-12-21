@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Near my university search — 2026-12-21
+
+- The home page has a "Near my university" picker with 26 main Lahore campuses and an optional distance limit (2, 5 or 10 km). Results come nearest first, cards show the distance, and the map pins the campus.
+- Distances are straight-line from the campus to the centre of each listing's area; listings in areas that can't be mapped are left out of these results.
+- Listing pages' "nearest university" now uses the same campus list instead of every OpenStreetMap university entry.
+- API: `GET /listings` accepts `near` and `within_km` and returns `distance_m`; new `GET /areas/universities`.
+
 ## Reviews on listing pages — 2026-12-21
 
 - Listing cards, the map card and listing pages show the average star rating and review count ("New" before the first review).
