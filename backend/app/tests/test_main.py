@@ -1015,3 +1015,42 @@ def test_photo_removed_in_an_edit_is_deleted_from_uploads(monkeypatch, tmp_path)
         assert edited.status_code == 200, edited.text
         assert (tmp_path / kept.removeprefix("/uploads/")).exists()
         assert not (tmp_path / removed.removeprefix("/uploads/")).exists()
+
+
+def test_reviews_show_ratings_names_and_reviewed_bookings():
+    with TestClient(app) as client:
+        two_seats = {"rooms": [{"name": "Room 1", "seat_count": 2}]}
+        owner_token, (listing_id, other_id) = _owner_with_verified_listings(client, [two_seats, {}])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        ratings = {}
+        for name, stars in (("Ayesha Noor Khan", 5), ("Bilal", 4)):
+            student = {"Authorization": f"Bearer {_register(client, 'student', name)}"}
+            booking = client.post(
+                "/api/v1/bookings",
+                json={"listing_id": listing_id, "move_in_date": date.today().isoformat(), "duration_months": 1},
+                headers=student,
+            ).json()
+            client.patch(f"/api/v1/bookings/{booking['id']}/status", json={"status": "approved"}, headers=owner)
+            assert client.get("/api/v1/bookings/mine", headers=student).json()[0]["has_review"] is False
+            posted = client.post(
+                "/api/v1/reviews",
+                json={"booking_id": booking["id"], "rating": stars, "comment": "  Clean and close to campus  "},
+                headers=student,
+            )
+            assert posted.status_code == 201, posted.text
+            assert posted.json()["comment"] == "Clean and close to campus"
+            assert client.get("/api/v1/bookings/mine", headers=student).json()[0]["has_review"] is True
+            ratings[name] = stars
+
+        reviews = client.get(f"/api/v1/reviews/listing/{listing_id}").json()
+        assert {review["reviewer_name"] for review in reviews} == {"Ayesha K.", "Bilal"}
+        assert all("student_id" not in review for review in reviews)
+
+        listing = client.get(f"/api/v1/listings/{listing_id}").json()
+        assert (listing["rating"], listing["review_count"]) == (4.5, 2)
+        unreviewed = client.get(f"/api/v1/listings/{other_id}").json()
+        assert (unreviewed["rating"], unreviewed["review_count"]) == (None, 0)
+        in_search = {item["id"]: item for item in client.get("/api/v1/listings", params={"limit": 100}).json()}
+        assert in_search[listing_id]["review_count"] == 2
+        owners_view = client.get("/api/v1/bookings/owner", headers=owner).json()
+        assert all(item["has_review"] for item in owners_view)

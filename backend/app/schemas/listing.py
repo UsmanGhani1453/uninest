@@ -114,3 +114,6 @@ class ListingResponse(BaseModel):
     reviewed_at: str | None = None
     location: ListingLocation | None = None
     nearby: dict[str, NearbyPlace] = Field(default_factory=dict)
+    # Average star rating from students' reviews; None until the first review.
+    rating: float | None = None
+    review_count: int = 0

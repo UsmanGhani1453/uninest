@@ -7,6 +7,7 @@ import { useApp } from '../app-context'
 import { useBookingStatusUpdater } from '../booking-actions'
 import { BookingCard } from '../components/BookingCard'
 import { ListingEditor } from '../components/ListingEditor'
+import { RatingBadge } from '../components/Reviews'
 import { messageOf, money } from '../format'
 import { listingToForm } from '../listing-form'
 import type { ListingDraft } from '../listing-form'
@@ -83,6 +84,7 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
                   <div className="manage-item-main">
                     <strong>{listing.title}</strong>
                     <span className="manage-item-meta">{listing.area} · {money(listing.rent_per_month)}/seat/mo · {listing.capacity} seats{listing.is_available ? '' : ' · Unavailable'}</span>
+                    {(listing.review_count ?? 0) > 0 && <RatingBadge listing={listing} long />}
                     <span className={`status-pill ${listing.is_verified ? 'status-approved' : listing.is_rejected ? 'status-rejected' : 'status-pending'}`}>{listing.is_verified ? 'Verified' : listing.is_rejected ? 'Changes requested' : 'Under review'}</span>
                     {listing.verification_note && <small className="review-note">Admin note: {listing.verification_note}</small>}
                   </div>

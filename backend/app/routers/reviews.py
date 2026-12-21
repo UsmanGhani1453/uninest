@@ -9,6 +9,7 @@ from app.models.listing import Listing
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.review import ReviewCreate
+from app.services.ratings import reviewer_name
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -32,7 +33,7 @@ async def create_review(payload: ReviewCreate, user: User = Depends(require_role
         await review.insert()
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="This booking already has a review")
-    return {"id": str(review.id), "listing_id": review.listing_id, "rating": review.rating, "comment": review.comment}
+    return review_dict(review, user)
 
 
 @router.get("/listing/{listing_id}")
@@ -40,4 +41,18 @@ async def listing_reviews(listing_id: str):
     if not PydanticObjectId.is_valid(listing_id):
         raise HTTPException(status_code=404, detail="Listing not found")
     items = await Review.find(Review.listing_id == listing_id).sort(-Review.created_at).to_list()
-    return [{"id": str(x.id), "rating": x.rating, "comment": x.comment, "created_at": x.created_at} for x in items]
+    student_ids = [PydanticObjectId(item.student_id) for item in items if PydanticObjectId.is_valid(item.student_id)]
+    students = {str(student.id): student for student in await User.find({"_id": {"$in": student_ids}}).to_list()}
+    return [review_dict(item, students.get(item.student_id)) for item in items]
+
+
+def review_dict(review: Review, student: User | None) -> dict:
+    return {
+        "id": str(review.id),
+        "listing_id": review.listing_id,
+        "booking_id": review.booking_id,
+        "rating": review.rating,
+        "comment": review.comment,
+        "reviewer_name": reviewer_name(student.full_name if student else None),
+        "created_at": review.created_at,
+    }

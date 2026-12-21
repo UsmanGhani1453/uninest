@@ -1685,6 +1685,172 @@ p.sign-in-prompt,
   margin-top: 32px;
 }
 
+/* ---------- Reviews ---------- */
+
+.listing-card-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.rating-badge .icon {
+  align-self: center;
+  fill: currentColor;
+}
+
+.rating-badge span {
+  color: var(--text-secondary);
+}
+
+.rating-new {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.rating-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reviews-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reviews-heading .icon,
+.star-filled .icon {
+  fill: currentColor;
+}
+
+.star-filled {
+  color: #b8860b;
+}
+
+.star-empty {
+  color: var(--border-strong);
+}
+
+.stars {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.review-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 40px;
+  margin: 16px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.review-item {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.review-item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.review-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-author > span:last-child {
+  display: grid;
+}
+
+.review-author time {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.review-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+
+.review-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.star-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.star-picker legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.star-picker label {
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.star-picker input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.star-picker input:focus-visible + .icon {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.field-error {
+  margin-left: 8px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.review-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+@media (max-width: 780px) {
+  .review-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- Maps and nearby places ---------- */
 
 .results-title {

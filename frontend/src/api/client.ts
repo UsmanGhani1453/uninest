@@ -47,6 +47,20 @@ export type Listing = {
   /** The centre of the listing's area, when UniNest knows the area; not the building itself. */
   location?: ListingLocation | null
   nearby?: Partial<Record<NearbyKind, NearbyPlace>>
+  /** Average star rating, or null before the first review. */
+  rating?: number | null
+  review_count?: number
+}
+
+export type Review = {
+  id: string
+  listing_id: string
+  booking_id: string
+  rating: number
+  comment: string
+  /** First name and last initial, e.g. "Ayesha K." */
+  reviewer_name: string
+  created_at: string
 }
 
 export type ListingLocation = { lat: number; lng: number; approximate: boolean }
@@ -75,6 +89,7 @@ export type Booking = {
   student_message: string | null
   created_at: string
   listing_title: string | null
+  has_review?: boolean
   // Only sent to the listing owner and admins.
   student_name?: string
   student_email?: string
@@ -172,6 +187,9 @@ export const api = {
   listings: (filters: URLSearchParams = new URLSearchParams()) =>
     request<Listing[]>(`/listings${filters.size ? `?${filters.toString()}` : ''}`),
   listing: (id: string) => request<Listing>(`/listings/${encodeURIComponent(id)}`),
+  listingReviews: (id: string) => request<Review[]>(`/reviews/listing/${encodeURIComponent(id)}`),
+  createReview: (token: string, data: { booking_id: string; rating: number; comment: string }) =>
+    request<Review>('/reviews', { method: 'POST', token, body: data }),
   areas: () => request<{ areas: string[]; attribution: string }>('/areas'),
   myListings: (token: string) => request<Listing[]>('/listings/mine', { token }),
   createListing: (token: string, data: Record<string, unknown>) =>

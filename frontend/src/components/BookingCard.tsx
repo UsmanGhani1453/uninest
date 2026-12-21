@@ -1,12 +1,22 @@
+import { useState } from 'react'
 import type { Booking } from '../api/client'
+import { useApp } from '../app-context'
 import { localDateString, money } from '../format'
 import { Icon } from './Icon'
+import { ReviewForm } from './Reviews'
 
-export function BookingCard({ booking, onChange, ownerView = false }: {
+export function BookingCard({ booking, onChange, onReviewed, ownerView = false }: {
   booking: Booking
   onChange: (status: 'approved' | 'rejected' | 'cancelled') => void
+  /** Called after the student posts a review of this stay. */
+  onReviewed?: () => void
   ownerView?: boolean
 }) {
+  const { session } = useApp()
+  const [reviewing, setReviewing] = useState(false)
+  // Students can review an approved stay once they've moved in, and only once.
+  const canReview = !ownerView && booking.status === 'approved' && booking.move_in_date <= localDateString() && booking.listing_title !== null
+
   return (
     <article className="booking-item">
       <div className="booking-item-header">
@@ -34,6 +44,10 @@ export function BookingCard({ booking, onChange, ownerView = false }: {
         <button className="text-button cancel-booking" onClick={() => onChange('cancelled')}>Cancel booking</button>
       </div>}
       {!ownerView && booking.status === 'approved' && booking.move_in_date <= localDateString() && <p className="muted">After move-in, contact the property owner or UniNest admin to cancel.</p>}
+      {canReview && booking.has_review && <p className="review-done"><Icon name="check" size={16} /> You reviewed this stay. Thank you!</p>}
+      {canReview && !booking.has_review && session && (reviewing
+        ? <ReviewForm booking={booking} token={session.token} onCancel={() => setReviewing(false)} onDone={() => { setReviewing(false); onReviewed?.() }} />
+        : <div className="booking-actions"><button className="button button-secondary button-small" onClick={() => setReviewing(true)}><Icon name="star" size={16} /> Leave a review</button></div>)}
     </article>
   )
 }

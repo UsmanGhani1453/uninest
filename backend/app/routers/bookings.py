@@ -11,6 +11,7 @@ from app.core.dependencies import get_current_user, require_roles
 from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
 from app.models.notification import Notification
+from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
 
@@ -98,6 +99,7 @@ def booking_dict(
     item: Booking,
     listing: Listing | None = None,
     student: User | None = None,
+    has_review: bool = False,
 ) -> dict:
     """Serialize a booking. Pass the student only for owner/admin views, which need contact details."""
     data = {
@@ -114,6 +116,7 @@ def booking_dict(
         "student_message": item.student_message,
         "created_at": item.created_at,
         "listing_title": listing.title if listing else None,
+        "has_review": has_review,
     }
     if student is not None:
         data["student_name"] = student.full_name
@@ -135,11 +138,16 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
     students = (
         await documents_by_id(User, (item.student_id for item in items)) if include_student else {}
     )
+    reviewed = {
+        review.booking_id
+        for review in await Review.find({"booking_id": {"$in": [str(item.id) for item in items]}}).to_list()
+    }
     return [
         booking_dict(
             item,
             listings.get(item.listing_id),
             students.get(item.student_id) if include_student else None,
+            has_review=str(item.id) in reviewed,
         )
         for item in items
     ]

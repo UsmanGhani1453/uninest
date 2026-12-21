@@ -10,6 +10,7 @@ from app.models.user import User
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
 from app.services.areas import find_area
+from app.services.ratings import RatingSummary, rating_summaries
 from app.services.storage import save_image, uploaded_file_path
 
 router = APIRouter(prefix="/listings", tags=["listings"])
@@ -17,7 +18,7 @@ router = APIRouter(prefix="/listings", tags=["listings"])
 LISTING_CONTENT_FIELDS = set(ListingUpdate.model_fields) - {"is_available"}
 
 
-def to_response(item: Listing) -> ListingResponse:
+def to_response(item: Listing, rating: RatingSummary | None = None) -> ListingResponse:
     area = find_area(item.area)
     return ListingResponse(
         id=str(item.id), title=item.title, description=item.description,
@@ -32,7 +33,14 @@ def to_response(item: Listing) -> ListingResponse:
         reviewed_at=item.reviewed_at.isoformat() if item.reviewed_at else None,
         location={"lat": area["lat"], "lng": area["lng"], "approximate": True} if area else None,
         nearby=area["nearby"] if area else {},
+        rating=rating[0] if rating else None,
+        review_count=rating[1] if rating else 0,
     )
+
+
+async def to_responses(items: list[Listing]) -> list[ListingResponse]:
+    ratings = await rating_summaries(str(item.id) for item in items)
+    return [to_response(item, ratings.get(str(item.id))) for item in items]
 
 
 @router.get("", response_model=list[ListingResponse])
@@ -75,13 +83,13 @@ async def search_listings(
         ]})
 
     items = await Listing.find(*filters).sort(-Listing.created_at).skip(skip).limit(limit).to_list()
-    return [to_response(x) for x in items]
+    return await to_responses(items)
 
 
 @router.get("/mine", response_model=list[ListingResponse])
 async def my_listings(user: User = Depends(require_roles("owner", "admin"))):
     items = await Listing.find(Listing.owner_id == str(user.id)).sort(-Listing.created_at).to_list()
-    return [to_response(x) for x in items]
+    return await to_responses(items)
 
 
 @router.post("/images", status_code=201)
@@ -99,7 +107,8 @@ async def get_listing(listing_id: str):
     item = await Listing.get(listing_id)
     if not item or not item.is_verified or item.is_rejected or not item.is_available or not item.rooms:
         raise HTTPException(status_code=404, detail="Listing not found")
-    return to_response(item)
+    (response,) = await to_responses([item])
+    return response
 
 
 @router.post("", response_model=ListingResponse, status_code=201)
@@ -172,7 +181,8 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
         item.reviewed_at = None
     await item.save()
     await delete_unused_uploads(removed_images)
-    return to_response(item)
+    (response,) = await to_responses([item])
+    return response
 
 
 async def delete_unused_uploads(urls) -> None:

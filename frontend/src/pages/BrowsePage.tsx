@@ -4,6 +4,7 @@ import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
+import { RatingBadge } from '../components/Reviews'
 import { messageOf, money, plural } from '../format'
 import { searchParams } from '../search'
 import type { SearchFilters } from '../search'
@@ -160,7 +161,10 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
                 <div className="listing-card-top"><span className="listing-type">{listing.accommodation_type}</span><span className="listing-location"><Icon name="pin" size={14} /><span>{listing.area}</span></span></div>
                 <h3><button className="listing-title" title={listing.title} onClick={() => openListing(listing)}>{listing.title}</button></h3>
                 <p className="listing-capacity">{plural(listing.rooms?.length ?? listing.bedrooms, 'room')} · {plural(listing.capacity, 'seat')}</p>
-                <p className="listing-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
+                <div className="listing-card-bottom">
+                  <p className="listing-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
+                  <RatingBadge listing={listing} />
+                </div>
               </div>
             </article>
           ))}</div>)}

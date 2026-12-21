@@ -6,6 +6,7 @@ import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
 import { NearbyPlaces } from '../components/NearbyPlaces'
+import { ListingReviews, RatingBadge } from '../components/Reviews'
 import { localDateString, messageOf, money, plural } from '../format'
 
 // The map library is large, so it loads only when a map is shown.
@@ -79,6 +80,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
         <h1>{listing.title}</h1>
         <p className="detail-subtitle">
           <span className="verified-inline"><Icon name="shield" size={16} /> Verified</span>
+          <a className="rating-link" href="#reviews" onClick={(event) => { event.preventDefault(); document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }) }}><RatingBadge listing={listing} long /></a>
           <span><Icon name="pin" size={16} /> {listing.address}, {listing.area}, {listing.city}</span>
         </p>
       </div>
@@ -108,6 +110,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
               <p className="data-credit">Places © OpenStreetMap contributors</p>
             </div>
           )}
+          <ListingReviews listing={listing} />
         </article>
         <aside className="booking-card" id="booking-card">
           <p className="booking-card-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>

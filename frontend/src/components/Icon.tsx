@@ -19,6 +19,7 @@ const paths = {
   bag: <><path d="M5 8h14l-1 12H6Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></>,
   map: <><path d="m3 6 6-2.5 6 2.5 6-2.5v14.5L15 21l-6-2.5L3 21Z" /><path d="M9 3.5v15M15 6v15" /></>,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  star: <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" />,
 } as const
 
 export type IconName = keyof typeof paths

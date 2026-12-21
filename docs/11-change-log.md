@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Reviews on listing pages — 2026-12-21
+
+- Listing cards, the map card and listing pages show the average star rating and review count ("New" before the first review).
+- Listing pages have a reviews section; reviewers are shown by first name and last initial only.
+- Students see "Leave a review" on approved bookings once they have moved in, and one review per booking is allowed (already enforced by the API).
+- API: listing responses gain `rating` and `review_count`, bookings gain `has_review`, and `GET /reviews/listing/{id}` returns `reviewer_name`.
+
 ## Listing map and nearby places — 2026-12-21
 
 - Listings now get an approximate map location from their area. The map point is the area's centre from OpenStreetMap, not the building itself, and no database change was needed.

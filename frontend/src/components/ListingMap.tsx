@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Listing, ListingLocation } from '../api/client'
 import { money } from '../format'
 import { ListingCover } from './ListingCover'
+import { RatingBadge } from './Reviews'
 
 // Bundling moves MapLibre's worker file, so tell MapLibre where it ended up.
 setWorkerUrl(workerUrl)
@@ -156,7 +157,10 @@ export default function ListingMap(props: ListingMapProps) {
           <div className="map-card-body">
             <span className="listing-type">{selected.accommodation_type} · {selected.area}</span>
             <button className="listing-title" onClick={() => props.onOpen(selected)}>{selected.title}</button>
-            <p className="listing-price"><strong>{money(selected.rent_per_month)}</strong> / seat / month</p>
+            <div className="listing-card-bottom">
+              <p className="listing-price"><strong>{money(selected.rent_per_month)}</strong> / seat / month</p>
+              <RatingBadge listing={selected} />
+            </div>
           </div>
         </article>
       )}
