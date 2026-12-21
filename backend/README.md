@@ -11,10 +11,12 @@ cd C:\uninest\backend
 py -3.13 -m venv venv
 venv\Scripts\activate
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 copy .env.example .env
 ```
 If you already have `backend\.env`, do not overwrite it; update its values instead.
+
+`requirements-dev.txt` installs the app plus the test tools. A server that only runs the API needs `requirements.txt`.
 
 Run from `C:\uninest\backend`:
 ```cmd

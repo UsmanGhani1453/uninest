@@ -1,7 +1,7 @@
 
 services:
   mongodb:
-    image: mongo:7
+    image: mongo:8.0
     container_name: uninest-mongodb
     restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
@@ -22,7 +22,7 @@ services:
       start_period: 15s
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35
     container_name: uninest-mailpit
     restart: unless-stopped
     ports:

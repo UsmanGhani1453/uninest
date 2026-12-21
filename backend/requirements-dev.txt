@@ -1,0 +1,5 @@
+# Development and test dependencies.
+-r requirements.txt
+pytest==9.2.0
+# Starlette's TestClient uses httpx2.
+httpx2==2.18.1

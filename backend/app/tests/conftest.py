@@ -2,7 +2,7 @@ import asyncio
 from uuid import uuid4
 
 import pytest
-from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import AsyncMongoClient
 
 from app.core.config import settings
 
@@ -16,11 +16,11 @@ def isolated_mongodb_database():
         yield
     finally:
         async def drop_test_database():
-            client = AsyncIOMotorClient(settings.MONGODB_URL, serverSelectionTimeoutMS=5000)
+            client = AsyncMongoClient(settings.MONGODB_URL, serverSelectionTimeoutMS=5000)
             try:
                 await client.drop_database(test_database_name)
             finally:
-                client.close()
+                await client.close()
 
         try:
             asyncio.run(drop_test_database())

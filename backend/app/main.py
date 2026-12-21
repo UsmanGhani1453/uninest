@@ -5,7 +5,7 @@ from beanie import init_beanie
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import AsyncMongoClient
 
 from app.core.config import settings
 from app.models import Booking, Listing, Notification, Review, User
@@ -17,7 +17,7 @@ UPLOAD_PATH.mkdir(parents=True, exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    client = AsyncIOMotorClient(
+    client = AsyncMongoClient(
         settings.MONGODB_URL,
         serverSelectionTimeoutMS=5000,
         # Return UTC-aware datetimes so API responses carry an explicit offset.
@@ -30,7 +30,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.mongo_client = client
     yield
-    client.close()
+    await client.close()
 
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan)

@@ -2,20 +2,20 @@ import asyncio
 from getpass import getpass
 
 from beanie import init_beanie
-from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import AsyncMongoClient
 
 from app.core.config import settings
 from app.core.security import hash_password
-from app.models import Booking, Listing, Review, User
+from app.models import Booking, Listing, Notification, Review, User
 
 
 async def create_admin(full_name: str, email: str, password: str) -> None:
-    client = AsyncIOMotorClient(settings.MONGODB_URL, serverSelectionTimeoutMS=5000)
+    client = AsyncMongoClient(settings.MONGODB_URL, serverSelectionTimeoutMS=5000)
     try:
         await client.admin.command("ping")
         await init_beanie(
             database=client[settings.DATABASE_NAME],
-            document_models=[User, Listing, Booking, Review],
+            document_models=[User, Listing, Booking, Review, Notification],
         )
         normalized_email = email.strip().lower()
         if await User.find_one(User.email == normalized_email):
@@ -29,7 +29,7 @@ async def create_admin(full_name: str, email: str, password: str) -> None:
         )
         await user.insert()
     finally:
-        client.close()
+        await client.close()
 
 
 def main() -> None:

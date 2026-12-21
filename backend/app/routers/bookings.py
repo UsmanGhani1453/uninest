@@ -216,8 +216,8 @@ async def create_booking(
         student_message=payload.student_message,
     )
     try:
-        async with await request.app.state.mongo_client.start_session() as mongo_session:
-            async with mongo_session.start_transaction():
+        async with request.app.state.mongo_client.start_session() as mongo_session:
+            async with await mongo_session.start_transaction():
                 await item.insert(session=mongo_session)
                 admins = await admin_user_ids(mongo_session)
                 recipients = [listing.owner_id, *admins]
@@ -279,8 +279,8 @@ async def update_booking_status(
         raise HTTPException(status_code=404, detail="Booking not found")
 
     try:
-        async with await request.app.state.mongo_client.start_session() as mongo_session:
-            async with mongo_session.start_transaction():
+        async with request.app.state.mongo_client.start_session() as mongo_session:
+            async with await mongo_session.start_transaction():
                 item = await Booking.get(booking_id, session=mongo_session)
                 if not item:
                     raise HTTPException(status_code=404, detail="Booking not found")
