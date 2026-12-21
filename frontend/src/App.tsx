@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api, listingImageUrl } from './api/client'
+import { api, listingImageUrl, setUnauthorizedHandler } from './api/client'
 import type { Booking, Listing, Notification, User } from './api/client'
 import './App.css'
 
@@ -20,8 +20,6 @@ type ListingForm = {
   bathrooms: string
   rooms: Array<{ id?: string; name: string; seat_count: string }>
 }
-
-const TODAY_DATE = new Date().toISOString().slice(0, 10)
 
 const emptyListingForm: ListingForm = {
   title: '',
@@ -110,6 +108,16 @@ function App() {
   const [welcomeUser, setWelcomeUser] = useState<User | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const welcomeDialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    if (!session) return
+    // An expired or revoked token ends the session instead of failing every request.
+    setUnauthorizedHandler(() => {
+      signOut()
+      setError('Your session has expired. Please sign in again.')
+    })
+    return () => setUnauthorizedHandler(null)
+  }, [session])
 
   useEffect(() => {
     if (!session) return
@@ -266,8 +274,8 @@ function App() {
         })),
       }
       if (editingListing) {
-        await api.updateListing(session.token, editingListing.id, payload)
-        setNotice('Listing updated and sent for admin review.')
+        const updated = await api.updateListing(session.token, editingListing.id, payload)
+        setNotice(updated.is_verified ? 'Listing saved. No changes needed review.' : 'Listing updated and sent for admin review.')
       } else {
         await api.createListing(session.token, payload)
         setNotice('Listing submitted. It will be public after admin verification.')
@@ -580,7 +588,7 @@ function App() {
                 <p>Request a seat at the monthly price shown. The owner approves the request and UniNest assigns the first available seat across the rooms.</p>
                 {session?.user.role === 'student'
                   ? <form className="stacked-form" onSubmit={submitBooking}>
-                    <label>Move-in date<input name="move_in_date" type="date" min={TODAY_DATE} required /></label>
+                    <label>Move-in date<input name="move_in_date" type="date" min={localDateString()} required /></label>
                     <label>Length of stay<select name="duration_months" defaultValue="6"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option><option value="24">24 months</option></select></label>
                     <label>Message to owner<textarea name="student_message" rows={3} maxLength={1000} placeholder="Introduce yourself or ask a question" /></label>
                     <button className="button button-primary button-wide" disabled={loading}>Send booking request</button>

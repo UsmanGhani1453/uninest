@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "local"
     API_V1_PREFIX: str = "/api/v1"
     FRONTEND_ORIGINS: str = "http://localhost:5173"
-    MONGODB_URL: str = "mongodb://localhost:27017/uninest?replicaSet=rs0"
+    MONGODB_URL: str = "mongodb://localhost:27017/uninest?directConnection=true"
     DATABASE_NAME: str = "uninest"
     JWT_SECRET: str = "replace-this-with-a-long-random-secret"
     JWT_ALGORITHM: str = "HS256"

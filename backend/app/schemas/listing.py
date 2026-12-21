@@ -1,4 +1,9 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+AccommodationType = Literal["hostel", "apartment", "room"]
 
 
 class ListingRoomInput(BaseModel):
@@ -12,7 +17,7 @@ class ListingCreate(BaseModel):
 
     title: str = Field(min_length=5, max_length=140)
     description: str = Field(min_length=20, max_length=5000)
-    accommodation_type: str = "hostel"
+    accommodation_type: AccommodationType = "hostel"
     rent_per_month: float = Field(gt=0)
     security_deposit: float = Field(default=0, ge=0)
     address: str = Field(min_length=5, max_length=500)
@@ -30,7 +35,7 @@ class ListingUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=5, max_length=140)
     description: str | None = Field(default=None, min_length=20, max_length=5000)
-    accommodation_type: str | None = None
+    accommodation_type: AccommodationType | None = None
     rent_per_month: float | None = Field(default=None, gt=0)
     security_deposit: float | None = Field(default=None, ge=0)
     address: str | None = Field(default=None, min_length=5, max_length=500)

@@ -621,3 +621,128 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
             headers={"Authorization": f"Bearer {student_token}"},
         )
         assert past_booking.status_code == 422
+
+
+def _owner_with_verified_listings(client: TestClient, listings: list[dict]) -> tuple[str, list[str]]:
+    register = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Regression Owner",
+            "email": f"owner.{uuid4()}@example.com",
+            "password": "SecurePass123!",
+            "role": "owner",
+        },
+    )
+    assert register.status_code == 201, register.text
+    token = register.json()["access_token"]
+    ids = []
+    for overrides in listings:
+        body = {
+            "title": "Regression listing",
+            "description": "A listing used by regression tests for search and edits.",
+            "accommodation_type": "room",
+            "rent_per_month": 12000,
+            "address": "1 Test Road, Lahore",
+            "area": "Testarea",
+            "rooms": [{"name": "Room 1", "seat_count": 1}],
+            **overrides,
+        }
+        created = client.post(
+            "/api/v1/listings", json=body, headers={"Authorization": f"Bearer {token}"}
+        )
+        assert created.status_code == 201, created.text
+        ids.append(created.json()["id"])
+
+    admin = User(
+        id=PydanticObjectId(),
+        full_name="Test Admin",
+        email=f"admin.{uuid4()}@example.com",
+        password_hash="unused",
+        role="admin",
+    )
+    app.dependency_overrides[get_current_user] = lambda: admin
+    try:
+        for listing_id in ids:
+            verified = client.patch(f"/api/v1/admin/listings/{listing_id}/verify")
+            assert verified.status_code == 200, verified.text
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+    return token, ids
+
+
+def test_text_search_filters_before_pagination():
+    with TestClient(app) as client:
+        marker = uuid4().hex[:10]
+        # The match is created first, so it is the oldest; five newer listings would fill page 1.
+        _, ids = _owner_with_verified_listings(
+            client,
+            [{"title": f"Quiet room {marker}", "university_names": [f"Uni {marker}"]}]
+            + [{} for _ in range(5)],
+        )
+        match_id = ids[0]
+
+        by_keyword = client.get("/api/v1/listings", params={"q": marker.upper(), "limit": 1})
+        assert by_keyword.status_code == 200, by_keyword.text
+        assert [item["id"] for item in by_keyword.json()] == [match_id]
+
+        by_university = client.get("/api/v1/listings", params={"university": f"uni {marker}", "limit": 1})
+        assert [item["id"] for item in by_university.json()] == [match_id]
+
+        regex_chars = client.get("/api/v1/listings", params={"q": ".*"})
+        assert regex_chars.status_code == 200
+        assert regex_chars.json() == []
+
+
+def test_invalid_accommodation_type_is_a_validation_error():
+    with TestClient(app) as client:
+        token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        headers = {"Authorization": f"Bearer {token}"}
+        created = client.post(
+            "/api/v1/listings",
+            json={
+                "title": "Castle near campus",
+                "description": "Not a supported accommodation type at all.",
+                "accommodation_type": "castle",
+                "rent_per_month": 12000,
+                "address": "1 Test Road, Lahore",
+                "area": "Testarea",
+                "rooms": [{"name": "Room 1", "seat_count": 1}],
+            },
+            headers=headers,
+        )
+        assert created.status_code == 422, created.text
+        updated = client.patch(
+            f"/api/v1/listings/{listing_id}", json={"accommodation_type": "castle"}, headers=headers
+        )
+        assert updated.status_code == 422, updated.text
+
+
+def test_saving_unchanged_listing_keeps_it_verified():
+    with TestClient(app) as client:
+        token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        headers = {"Authorization": f"Bearer {token}"}
+        current = client.get(f"/api/v1/listings/{listing_id}").json()
+        resend = {
+            key: current[key]
+            for key in (
+                "title", "description", "accommodation_type", "rent_per_month",
+                "security_deposit", "address", "area", "city", "university_names",
+                "amenities", "image_urls", "bathrooms", "rooms",
+            )
+        }
+        unchanged = client.patch(f"/api/v1/listings/{listing_id}", json=resend, headers=headers)
+        assert unchanged.status_code == 200, unchanged.text
+        assert unchanged.json()["is_verified"] is True
+
+        changed = client.patch(
+            f"/api/v1/listings/{listing_id}", json={**resend, "rent_per_month": 13000}, headers=headers
+        )
+        assert changed.status_code == 200, changed.text
+        assert changed.json()["is_verified"] is False
+
+
+def test_stored_timestamps_are_returned_with_utc_offset():
+    with TestClient(app) as client:
+        token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        listing = client.get(f"/api/v1/listings/{listing_id}").json()
+        assert listing["reviewed_at"].endswith("+00:00"), listing["reviewed_at"]

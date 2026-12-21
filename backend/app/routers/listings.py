@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from beanie import PydanticObjectId
 from app.core.config import settings
@@ -9,6 +11,8 @@ from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.services.storage import save_image
 
 router = APIRouter(prefix="/listings", tags=["listings"])
+
+LISTING_CONTENT_FIELDS = set(ListingUpdate.model_fields) - {"is_available"}
 
 
 def to_response(item: Listing) -> ListingResponse:
@@ -37,33 +41,34 @@ async def search_listings(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
 ):
-    items = await Listing.find(
+    filters: list = [
         Listing.is_available == True,
         Listing.is_verified == True,
         Listing.is_rejected != True,
         {"rooms.0": {"$exists": True}},
-        *( [Listing.area == area] if area else [] ),
-        *( [Listing.accommodation_type == accommodation_type] if accommodation_type else [] ),
-        *( [Listing.rent_per_month >= min_rent] if min_rent is not None else [] ),
-        *( [Listing.rent_per_month <= max_rent] if max_rent is not None else [] ),
-    ).sort(-Listing.created_at).skip(skip).limit(limit).to_list()
+    ]
+    if area:
+        filters.append(Listing.area == area)
+    if accommodation_type:
+        filters.append(Listing.accommodation_type == accommodation_type)
+    if min_rent is not None:
+        filters.append(Listing.rent_per_month >= min_rent)
+    if max_rent is not None:
+        filters.append(Listing.rent_per_month <= max_rent)
+    # Text filters run in the database so skip/limit paginate the filtered results.
+    if university and university.strip():
+        pattern = {"$regex": re.escape(university.strip()), "$options": "i"}
+        filters.append({"university_names": pattern})
+    if q and q.strip():
+        pattern = {"$regex": re.escape(q.strip()), "$options": "i"}
+        filters.append({"$or": [
+            {"title": pattern},
+            {"description": pattern},
+            {"area": pattern},
+            {"university_names": pattern},
+        ]})
 
-    if university:
-        university_query = university.casefold()
-        items = [
-            item for item in items
-            if any(name.casefold() == university_query or university_query in name.casefold() for name in item.university_names)
-        ]
-
-    if q:
-        query = q.casefold()
-        items = [
-            x for x in items
-            if query in x.title.casefold()
-            or query in x.description.casefold()
-            or query in x.area.casefold()
-            or any(query in name.casefold() for name in x.university_names)
-        ]
+    items = await Listing.find(*filters).sort(-Listing.created_at).skip(skip).limit(limit).to_list()
     return [to_response(x) for x in items]
 
 
@@ -116,7 +121,7 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
     if not item or (item.owner_id != str(user.id) and user.role != "admin"):
         raise HTTPException(status_code=404, detail="Listing not found")
     changes = payload.model_dump(exclude_unset=True)
-    content_fields = set(changes) - {"is_available"}
+    content_before = item.model_dump(include=LISTING_CONTENT_FIELDS)
     if "rooms" in changes:
         current_rooms = {room.id: room for room in item.rooms}
         updated_rooms = []
@@ -150,7 +155,9 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
         item.capacity = sum(room.seat_count for room in updated_rooms)
     for key, value in changes.items():
         setattr(item, key, value)
-    if content_fields and user.role != "admin":
+    content_changed = item.model_dump(include=LISTING_CONTENT_FIELDS) != content_before
+    # Owners re-enter review only when content really changed, or to resubmit a rejected listing.
+    if user.role != "admin" and (content_changed or (item.is_rejected and changes.keys() - {"is_available"})):
         item.is_verified = False
         item.is_rejected = False
         item.verification_note = None

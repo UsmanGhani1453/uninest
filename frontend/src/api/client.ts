@@ -86,6 +86,43 @@ type RequestOptions = {
   body?: unknown
 }
 
+type ErrorBody = { detail?: unknown } | null
+
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+let unauthorizedHandler: (() => void) | null = null
+
+/** Called when an authenticated request is rejected because the session is no longer valid. */
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler
+}
+
+// FastAPI sends a string for HTTPException and a list of issues for validation errors (422).
+function errorMessage(body: ErrorBody, fallback: string) {
+  const detail = body?.detail
+  if (typeof detail === 'string' && detail) return detail
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail.map((issue: { loc?: unknown[]; msg?: string }) => {
+      const field = issue.loc?.filter((part) => part !== 'body' && part !== 'query').join(' ')
+      return field ? `${field}: ${issue.msg ?? 'invalid value'}` : issue.msg ?? 'Invalid value'
+    }).join('; ')
+  }
+  return fallback
+}
+
+async function failure(response: Response, fallback: string, token: string | null | undefined) {
+  const body = await response.json().catch(() => null) as ErrorBody
+  if (response.status === 401 && token) unauthorizedHandler?.()
+  return new ApiError(errorMessage(body, fallback), response.status)
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers()
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
@@ -96,10 +133,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => null) as { detail?: string } | null
-    throw new Error(errorBody?.detail ?? `Request failed (${response.status})`)
-  }
+  if (!response.ok) throw await failure(response, `Request failed (${response.status})`, options.token)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -112,10 +146,7 @@ async function uploadImage(token: string, file: File): Promise<string> {
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
   })
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => null) as { detail?: string } | null
-    throw new Error(errorBody?.detail ?? `Image upload failed (${response.status})`)
-  }
+  if (!response.ok) throw await failure(response, `Image upload failed (${response.status})`, token)
   const result = await response.json() as { url: string }
   return result.url
 }

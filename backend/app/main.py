@@ -17,7 +17,12 @@ UPLOAD_PATH.mkdir(parents=True, exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    client = AsyncIOMotorClient(settings.MONGODB_URL, serverSelectionTimeoutMS=5000)
+    client = AsyncIOMotorClient(
+        settings.MONGODB_URL,
+        serverSelectionTimeoutMS=5000,
+        # Return UTC-aware datetimes so API responses carry an explicit offset.
+        tz_aware=True,
+    )
     await client.admin.command("ping")
     await init_beanie(
         database=client[settings.DATABASE_NAME],

@@ -75,7 +75,7 @@ For a browser-only test link, use the local staging gateway and an ngrok HTTPS t
 
    ```powershell
    $env:ENVIRONMENT = "staging"
-   $env:MONGODB_URL = "mongodb://localhost:27017/uninest_staging_20261102?replicaSet=rs0"
+   $env:MONGODB_URL = "mongodb://localhost:27017/uninest_staging_20261102?directConnection=true"
    $env:DATABASE_NAME = "uninest_staging_20261102"
    $env:UPLOAD_DIR = "C:\Temp\uninest-staging-uploads"
    $env:JWT_SECRET = node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))"
