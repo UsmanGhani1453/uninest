@@ -1,10 +1,11 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 
 class RegisterRequest(BaseModel):
-    full_name: str = Field(min_length=2, max_length=100)
+    # Trimmed before the length check, so a name of spaces is refused with a clear message.
+    full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: Literal["student", "owner"] = "student"

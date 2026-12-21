@@ -1679,6 +1679,12 @@ p.sign-in-prompt,
   height: 28px;
 }
 
+.show-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
+}
+
 /* ---------- Maps and nearby places ---------- */
 
 .results-title {

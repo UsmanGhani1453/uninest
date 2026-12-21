@@ -114,6 +114,8 @@ export default function ListingMap(props: ListingMapProps) {
       const bounds = placed.reduce((box, [, point]) => box.extend(point), new LngLatBounds(placed[0][1], placed[0][1]))
       map.fitBounds(bounds, { padding: 70, maxZoom: 13.5, duration: 0 })
     }
+    // A new search may drop the listing whose card is open.
+    setSelected((current) => (current && listings.some((listing) => listing.id === current.id) ? current : null))
     const deselect = () => setSelected(null)
     map.on('click', deselect)
     return () => {

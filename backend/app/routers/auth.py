@@ -30,7 +30,7 @@ async def register(payload: RegisterRequest):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
 
     user = User(
-        full_name=payload.full_name.strip(),
+        full_name=payload.full_name,
         email=email,
         phone=payload.phone.strip() if payload.phone else None,
         password_hash=hash_password(payload.password),

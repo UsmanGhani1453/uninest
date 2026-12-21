@@ -52,8 +52,9 @@ async def search_listings(
         Listing.is_rejected != True,
         {"rooms.0": {"$exists": True}},
     ]
-    if area:
-        filters.append(Listing.area == area)
+    if area and area.strip():
+        # Case-insensitive and partial, so "johar" finds "Johar Town".
+        filters.append({"area": {"$regex": re.escape(area.strip()), "$options": "i"}})
     if accommodation_type:
         filters.append(Listing.accommodation_type == accommodation_type)
     if min_rent is not None:
@@ -158,6 +159,7 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
         item.rooms = updated_rooms
         item.bedrooms = len(updated_rooms)
         item.capacity = sum(room.seat_count for room in updated_rooms)
+    removed_images = set(item.image_urls) - set(changes.get("image_urls", item.image_urls))
     for key, value in changes.items():
         setattr(item, key, value)
     content_changed = item.model_dump(include=LISTING_CONTENT_FIELDS) != content_before
@@ -169,7 +171,16 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
         item.reviewed_by = None
         item.reviewed_at = None
     await item.save()
+    await delete_unused_uploads(removed_images)
     return to_response(item)
+
+
+async def delete_unused_uploads(urls) -> None:
+    """Delete uploaded photo files that no listing uses any more."""
+    for url in urls:
+        path = uploaded_file_path(url, settings.UPLOAD_DIR)
+        if path and not await Listing.find_one({"image_urls": url}):
+            path.unlink(missing_ok=True)
 
 
 @router.delete("/{listing_id}", status_code=204)
@@ -191,7 +202,4 @@ async def delete_listing(listing_id: str, user: User = Depends(require_roles("ow
     await item.delete()
     # Past bookings stay for history; reviews and photos belong only to this listing.
     await Review.find(Review.listing_id == str(item.id)).delete()
-    for url in item.image_urls:
-        path = uploaded_file_path(url, settings.UPLOAD_DIR)
-        if path and not await Listing.find_one({"image_urls": url}):
-            path.unlink(missing_ok=True)
+    await delete_unused_uploads(item.image_urls)

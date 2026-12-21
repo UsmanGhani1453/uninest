@@ -62,6 +62,14 @@ class ListingUpdate(BaseModel):
     is_available: bool | None = None
 
     @model_validator(mode="after")
+    def fields_sent_must_have_values(self):
+        # Leaving a field out keeps it; sending null would save an empty value the listing can't hold.
+        empty = sorted(name for name in self.model_fields_set if getattr(self, name) is None)
+        if empty:
+            raise ValueError(f"These fields cannot be empty: {', '.join(empty)}.")
+        return self
+
+    @model_validator(mode="after")
     def room_ids_must_be_unique(self):
         if self.rooms is not None:
             room_ids = [room.id for room in self.rooms if room.id is not None]

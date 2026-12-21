@@ -955,3 +955,63 @@ def test_listing_gets_approximate_location_and_nearby_places_from_its_area():
         assert areas.status_code == 200
         assert "Model Town" in areas.json()["areas"]
         assert "OpenStreetMap" in areas.json()["attribution"]
+
+
+def test_listing_edit_refuses_empty_values_and_keeps_the_listing_readable():
+    with TestClient(app) as client:
+        token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        owner = {"Authorization": f"Bearer {token}"}
+        emptied = client.patch(f"/api/v1/listings/{listing_id}", json={"title": None}, headers=owner)
+        assert emptied.status_code == 422, emptied.text
+        assert "title" in emptied.text
+        mine = client.get("/api/v1/listings/mine", headers=owner)
+        assert mine.status_code == 200
+        assert mine.json()[0]["title"] == "Regression listing"
+
+
+def test_area_search_ignores_case_and_matches_part_of_the_name():
+    with TestClient(app) as client:
+        area = f"Probe Town {uuid4().hex[:8]}"
+        _, (listing_id,) = _owner_with_verified_listings(client, [{"area": area}])
+        for query in (area, area.lower(), area[:-3].upper()):
+            found = client.get("/api/v1/listings", params={"area": f"  {query} "})
+            assert [item["id"] for item in found.json()] == [listing_id], query
+        assert client.get("/api/v1/listings", params={"area": ".*"}).json() == []
+
+
+def test_signup_name_is_trimmed_before_its_length_is_checked():
+    with TestClient(app) as client:
+        too_short = client.post(
+            "/api/v1/auth/register",
+            json={"full_name": "  x  ", "email": f"short.{uuid4()}@example.com", "password": "SecurePass123!"},
+        )
+        assert too_short.status_code == 422, too_short.text
+        trimmed = client.post(
+            "/api/v1/auth/register",
+            json={"full_name": "  Ayesha Khan ", "email": f"trim.{uuid4()}@example.com", "password": "SecurePass123!"},
+        )
+        assert trimmed.status_code == 201, trimmed.text
+        assert trimmed.json()["user"]["full_name"] == "Ayesha Khan"
+
+
+def test_photo_removed_in_an_edit_is_deleted_from_uploads(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(app) as client:
+        uploader = {"Authorization": f"Bearer {_register(client, 'owner', 'Photo Owner')}"}
+        kept, removed = (
+            client.post(
+                "/api/v1/listings/images",
+                files={"file": ("photo.png", PNG_BYTES, "image/png")},
+                headers=uploader,
+            ).json()["url"]
+            for _ in range(2)
+        )
+        token, (listing_id,) = _owner_with_verified_listings(client, [{"image_urls": [kept, removed]}])
+        edited = client.patch(
+            f"/api/v1/listings/{listing_id}",
+            json={"image_urls": [kept]},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert edited.status_code == 200, edited.text
+        assert (tmp_path / kept.removeprefix("/uploads/")).exists()
+        assert not (tmp_path / removed.removeprefix("/uploads/")).exists()

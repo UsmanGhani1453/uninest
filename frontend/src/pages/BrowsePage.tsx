@@ -11,6 +11,21 @@ import type { SearchFilters } from '../search'
 // The map library is large, so it loads only when the map view is opened.
 const ListingMap = lazy(() => import('../components/ListingMap'))
 const VIEW_KEY = 'uninest.browseView'
+const PAGE_SIZE = 20
+
+/** One page of results; asks for one extra to learn whether another page exists. */
+async function fetchPage(filters: SearchFilters, skip: number) {
+  const params = searchParams(filters)
+  params.set('skip', String(skip))
+  params.set('limit', String(PAGE_SIZE + 1))
+  const result = await api.listings(params)
+  return { items: result.slice(0, PAGE_SIZE), hasMore: result.length > PAGE_SIZE }
+}
+
+/** Budget fields keep digits only, so "15,000" becomes 15000 instead of an error. */
+function digitsOnly(value: string) {
+  return value.replace(/\D/g, '')
+}
 
 type BrowsePageProps = {
   search: SearchFilters
@@ -22,6 +37,8 @@ type BrowsePageProps = {
 export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearch }: BrowsePageProps) {
   const { loading, setLoading, showError, openListing } = useApp()
   const [listings, setListings] = useState<Listing[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   // Remembered for the session, so coming back from a listing keeps the same view.
   const [view, setView] = useState<'list' | 'map'>(() => (sessionStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'))
 
@@ -38,8 +55,11 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
     const load = async () => {
       setLoading(true)
       try {
-        const result = await api.listings(searchParams(appliedSearch))
-        if (active) setListings(result)
+        const page = await fetchPage(appliedSearch, 0)
+        if (active) {
+          setListings(page.items)
+          setHasMore(page.hasMore)
+        }
       } catch (error) {
         if (active) showError(messageOf(error, 'Unable to load this page.'))
       } finally {
@@ -51,6 +71,20 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
       active = false
     }
   }, [appliedSearch, setLoading, showError])
+
+  async function showMore() {
+    setLoadingMore(true)
+    try {
+      const page = await fetchPage(appliedSearch, listings.length)
+      // Skip any listing already shown, in case new ones were published in between.
+      setListings((current) => [...current, ...page.items.filter((item) => !current.some((shown) => shown.id === item.id))])
+      setHasMore(page.hasMore)
+    } catch (error) {
+      showError(messageOf(error, 'Unable to load more places.'))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   return (
     <>
@@ -70,9 +104,9 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
             <div className="search-field">
               <span id="budget-label">Budget per seat</span>
               <div className="budget-inputs" role="group" aria-labelledby="budget-label">
-                <input inputMode="numeric" value={search.min_rent} onChange={(event) => onSearchChange({ ...search, min_rent: event.target.value })} placeholder="Min" aria-label="Minimum monthly rent" />
+                <input inputMode="numeric" value={search.min_rent} onChange={(event) => onSearchChange({ ...search, min_rent: digitsOnly(event.target.value) })} placeholder="Min" aria-label="Minimum monthly rent" />
                 <span aria-hidden="true">–</span>
-                <input inputMode="numeric" value={search.max_rent} onChange={(event) => onSearchChange({ ...search, max_rent: event.target.value })} placeholder="Max" aria-label="Maximum monthly rent" />
+                <input inputMode="numeric" value={search.max_rent} onChange={(event) => onSearchChange({ ...search, max_rent: digitsOnly(event.target.value) })} placeholder="Max" aria-label="Maximum monthly rent" />
               </div>
             </div>
             <label className="search-field">
@@ -98,7 +132,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
         <div className="section-heading">
           <div className="results-title">
             <h2 id="results-title">Places to stay</h2>
-            {!loading && <span className="result-count">{plural(listings.length, 'place')}</span>}
+            {!loading && <span className="result-count">{hasMore ? `${listings.length}+ places` : plural(listings.length, 'place')}</span>}
           </div>
           <div className="view-switch" role="group" aria-label="Show results as">
             <button aria-pressed={view === 'list'} onClick={() => changeView('list')}><Icon name="list" size={16} /> List</button>
@@ -130,6 +164,13 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
               </div>
             </article>
           ))}</div>)}
+        {hasMore && (
+          <div className="show-more">
+            <button className="button button-secondary" onClick={() => void showMore()} disabled={loadingMore}>
+              {loadingMore ? 'Loading…' : 'Show more places'}
+            </button>
+          </div>
+        )}
       </section>
     </>
   )
