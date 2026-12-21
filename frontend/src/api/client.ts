@@ -44,8 +44,10 @@ export type Listing = {
   verification_note: string | null
   reviewed_at: string | null
   created_at?: string
-  /** The centre of the listing's area, when UniNest knows the area; not the building itself. */
+  /** The owner's pin if set (approximate: false), else the centre of the listing's area. */
   location?: ListingLocation | null
+  /** The owner's exact pin for the building, if they set one. */
+  pin?: MapPin | null
   nearby?: Partial<Record<NearbyKind, NearbyPlace>>
   /** Average star rating, or null before the first review. */
   rating?: number | null
@@ -66,6 +68,9 @@ export type Review = {
 }
 
 export type University = { name: string; short: string; lat: number; lng: number }
+
+export type MapPin = { lat: number; lng: number }
+export type AreaPoint = { name: string; lat: number; lng: number }
 
 export type ListingLocation = { lat: number; lng: number; approximate: boolean }
 export type NearbyKind = 'university' | 'metro' | 'park' | 'hospital' | 'shopping'
@@ -194,7 +199,7 @@ export const api = {
   listingReviews: (id: string) => request<Review[]>(`/reviews/listing/${encodeURIComponent(id)}`),
   createReview: (token: string, data: { booking_id: string; rating: number; comment: string }) =>
     request<Review>('/reviews', { method: 'POST', token, body: data }),
-  areas: () => request<{ areas: string[]; attribution: string }>('/areas'),
+  areas: () => request<{ areas: AreaPoint[]; attribution: string }>('/areas'),
   universities: () => request<University[]>('/areas/universities'),
   myListings: (token: string) => request<Listing[]>('/listings/mine', { token }),
   createListing: (token: string, data: Record<string, unknown>) =>

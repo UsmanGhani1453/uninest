@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { api, listingImageUrl } from '../api/client'
+import type { AreaPoint } from '../api/client'
 import { useApp } from '../app-context'
 import { messageOf } from '../format'
 import { Icon } from './Icon'
 import { emptyListingDraft, formToPayload } from '../listing-form'
 import type { ListingDraft, ListingForm } from '../listing-form'
+
+// The map library is large, so the pin map loads only with the form.
+const PinPicker = lazy(() => import('./PinPicker'))
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -21,18 +25,23 @@ type ListingEditorProps = {
 export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingEditorProps) {
   const { loading, setLoading, showError, showNotice, clearError } = useApp()
   const { form, newImages, editing } = draft
-  const [areaNames, setAreaNames] = useState<string[]>([])
+  const [areas, setAreas] = useState<AreaPoint[]>([])
 
   useEffect(() => {
     let active = true
     // Suggestions only: if they fail to load, owners can still type any area.
-    api.areas().then((result) => { if (active) setAreaNames(result.areas) }).catch(() => {})
+    api.areas().then((result) => { if (active) setAreas(result.areas) }).catch(() => {})
     return () => {
       active = false
     }
   }, [])
 
-  const areaMappable = areaNames.some((name) => name.toLowerCase() === form.area.trim().toLowerCase())
+  const matchedArea = areas.find((area) => area.name.toLowerCase() === form.area.trim().toLowerCase()) ?? null
+  const areaHint = form.pin
+    ? { ok: true, text: 'Shown on the map at your pin' }
+    : matchedArea
+      ? { ok: true, text: 'Shown at the centre of this area. Pin your building below for exact distances.' }
+      : { ok: false, text: 'Pick a suggestion, or pin your building below, to show your place on the map' }
 
   function updateForm(change: Partial<ListingForm>) {
     onDraftChange((current) => ({ ...current, form: { ...current.form, ...change } }))
@@ -112,10 +121,18 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
         <label>Description<textarea value={form.description} onChange={(event) => updateForm({ description: event.target.value })} minLength={20} maxLength={5000} rows={4} required placeholder="Tell students what makes this place special" /></label>
         <div className="form-row">
           <label>Property type<select value={form.accommodation_type} onChange={(event) => updateForm({ accommodation_type: event.target.value as ListingForm['accommodation_type'] })}><option value="hostel">Hostel</option><option value="apartment">Apartment</option><option value="room">Room</option></select></label>
-          <label>Area<input value={form.area} onChange={(event) => updateForm({ area: event.target.value })} list="lahore-areas" autoComplete="off" minLength={2} maxLength={100} required placeholder="Johar Town" />{form.area.trim().length >= 2 && areaNames.length > 0 && <small className={areaMappable ? 'area-hint area-hint-ok' : 'area-hint'}>{areaMappable ? 'Shown on the map' : 'Pick a suggestion to show your place on the map'}</small>}</label>
-          <datalist id="lahore-areas">{areaNames.map((name) => <option key={name} value={name} />)}</datalist>
+          <label>Area<input value={form.area} onChange={(event) => updateForm({ area: event.target.value })} list="lahore-areas" autoComplete="off" minLength={2} maxLength={100} required placeholder="Johar Town" />{form.area.trim().length >= 2 && areas.length > 0 && <small className={areaHint.ok ? 'area-hint area-hint-ok' : 'area-hint'}>{areaHint.text}</small>}</label>
+          <datalist id="lahore-areas">{areas.map((area) => <option key={area.name} value={area.name} />)}</datalist>
         </div>
         <label>Street address<input value={form.address} onChange={(event) => updateForm({ address: event.target.value })} minLength={5} maxLength={500} required placeholder="Street address, Lahore" /></label>
+        <fieldset className="pin-editor">
+          <legend>Pin your building <small>Optional</small></legend>
+          <p className="muted">Click the map where your building is, then drag the pin to adjust. Students see the pin, and distances to campuses and transport are measured from it.{editing?.is_verified ? ' Changing the pin sends the listing for review again.' : ''}</p>
+          <Suspense fallback={<div className="pin-picker-map map-loading" />}>
+            {/* A fresh map per listing, so it opens on that listing's pin. */}
+            <PinPicker key={editing?.id ?? 'new'} pin={form.pin} onChange={(pin) => updateForm({ pin })} areaCenter={matchedArea} disabled={loading} />
+          </Suspense>
+        </fieldset>
         <div className="form-row">
           <label>Monthly rent per seat (PKR)<input type="number" min="1" step="1" value={form.rent_per_month} onChange={(event) => updateForm({ rent_per_month: event.target.value })} required /></label>
           <label>Security deposit per seat (PKR)<input type="number" min="0" step="1" value={form.security_deposit} onChange={(event) => updateForm({ security_deposit: event.target.value })} /></label>

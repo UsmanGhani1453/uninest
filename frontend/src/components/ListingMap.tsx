@@ -1,19 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { LngLatBounds, MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import { LngLatBounds, MapLibreMap, Marker, NavigationControl } from 'maplibre-gl'
 import type { GeoJSONSourceSpecification } from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Listing, ListingLocation, University } from '../api/client'
 import { money } from '../format'
 import { ListingCover } from './ListingCover'
 import { RatingBadge } from './Reviews'
-
-// Bundling moves MapLibre's worker file, so tell MapLibre where it ended up.
-setWorkerUrl(workerUrl)
-
-// Free vector tiles from OpenFreeMap (openfreemap.org), drawn from OpenStreetMap data; no key needed.
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
-const LAHORE: [number, number] = [74.33, 31.5]
+import { LAHORE, STYLE_URL } from './map-setup'
 
 type Located = Listing & { location: ListingLocation }
 
@@ -71,7 +63,7 @@ export default function ListingMap(props: ListingMapProps) {
       container: containerRef.current,
       style: STYLE_URL,
       center: detail ? [detail.location.lng, detail.location.lat] : LAHORE,
-      zoom: detail ? 13.6 : 11,
+      zoom: detail ? (detail.location.approximate ? 13.6 : 15) : 11,
       attributionControl: { compact: true },
       // On a listing page, scrolling the page shouldn't zoom the map.
       cooperativeGestures: Boolean(detail),
@@ -80,7 +72,8 @@ export default function ListingMap(props: ListingMapProps) {
     map.on('error', (event) => {
       if (!map.loaded() && /style|fetch|network/i.test(String(event.error?.message))) setFailed(true)
     })
-    if (detail) {
+    // An area's centre gets a shaded circle; an owner's pin is exact and needs none.
+    if (detail?.location.approximate) {
       map.on('load', () => {
         map.addSource('approximate', { type: 'geojson', data: circle(detail.location, 450) })
         map.addLayer({ id: 'approximate-fill', type: 'fill', source: 'approximate', paint: { 'fill-color': '#1f5fbf', 'fill-opacity': 0.12 } })

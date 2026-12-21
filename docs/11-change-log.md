@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Owners can pin their building — 2026-12-21
+
+- The listing form has an optional "Pin your building" map: click to drop a pin, drag to adjust, or use the device's current location. Pins must be inside Lahore.
+- A pinned listing appears at its pin on every map (no "approximate" circle), and its nearby places and university distances are measured from the pin. Unpinned listings still use the centre of their area.
+- Adding, moving or removing a pin sends a verified listing back for admin review; admins get a link to check the pin on OpenStreetMap.
+- API: listings accept and return `pin` (`null` removes it); `GET /areas` now returns each area's centre.
+
 ## Near my university search — 2026-12-21
 
 - The home page has a "Near my university" picker with 26 main Lahore campuses and an optional distance limit (2, 5 or 10 km). Results come nearest first, cards show the distance, and the map pins the campus.

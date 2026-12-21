@@ -34,8 +34,9 @@ def find_area(name: str) -> dict | None:
     return _index().get(normalize(name))
 
 
-def area_names() -> list[str]:
-    return [area["name"] for area in _data()["areas"]]
+def area_points() -> list[dict]:
+    """Every mappable area's name and centre, for the listing form."""
+    return [{"name": area["name"], "lat": area["lat"], "lng": area["lng"]} for area in _data()["areas"]]
 
 
 def attribution() -> str:
@@ -59,3 +60,24 @@ def distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     dp, dl = p2 - p1, math.radians(lng2 - lng1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * 6_371_000 * math.asin(math.sqrt(a))
+
+
+def nearby_places(lat: float, lng: float) -> dict[str, dict]:
+    """Nearest campus, station, park, hospital and shops to a point, like an area's precomputed "nearby"."""
+    found = {}
+    for kind, places in _data()["places"].items():
+        best = min(places, key=lambda place: distance_m(lat, lng, place[1], place[2]), default=None)
+        if best:
+            found[kind] = {"name": best[0], "m": int(round(distance_m(lat, lng, best[1], best[2]), -1))}
+    campus = min(universities(), key=lambda u: distance_m(lat, lng, u["lat"], u["lng"]), default=None)
+    if campus:
+        found["university"] = {"name": campus["name"], "m": int(round(distance_m(lat, lng, campus["lat"], campus["lng"]), -1))}
+    return found
+
+
+def listing_point(area_name: str, pin) -> tuple[float, float, bool] | None:
+    """Where to put a listing on the map: its pin if it has one, else its area's centre. The bool is "approximate"."""
+    if pin is not None:
+        return pin.lat, pin.lng, False
+    area = find_area(area_name)
+    return (area["lat"], area["lng"], True) if area else None

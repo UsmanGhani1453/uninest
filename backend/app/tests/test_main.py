@@ -953,7 +953,7 @@ def test_listing_gets_approximate_location_and_nearby_places_from_its_area():
 
         areas = client.get("/api/v1/areas")
         assert areas.status_code == 200
-        assert "Model Town" in areas.json()["areas"]
+        assert "Model Town" in [area["name"] for area in areas.json()["areas"]]
         assert "OpenStreetMap" in areas.json()["attribution"]
 
 
@@ -1086,3 +1086,32 @@ def test_near_university_search_sorts_by_distance_and_skips_unmapped_areas():
         campuses = {u["name"]: u for u in client.get("/api/v1/areas/universities").json()}
         assert campuses["Lahore University of Management Sciences"]["short"] == "LUMS"
         assert 31.4 < campuses["Lahore University of Management Sciences"]["lat"] < 31.5
+
+
+def test_owner_pin_sets_exact_location_nearby_places_and_university_distance():
+    with TestClient(app) as client:
+        marker = uuid4().hex[:10]
+        # A pin right by LUMS on a listing whose area UniNest can't map.
+        lums_gate = {"lat": 31.4705, "lng": 74.4095}
+        token, (pinned, area_only) = _owner_with_verified_listings(client, [
+            {"title": f"Pinned {marker}", "area": "Nowhere Special", "pin": lums_gate},
+            {"title": f"Area only {marker}", "area": "Gulberg"},
+        ])
+        owner = {"Authorization": f"Bearer {token}"}
+
+        listing = client.get(f"/api/v1/listings/{pinned}").json()
+        assert listing["location"] == {**lums_gate, "approximate": False}
+        assert listing["pin"] == lums_gate
+        assert listing["nearby"]["university"]["name"] == "Lahore University of Management Sciences"
+        assert listing["nearby"]["university"]["m"] < 300
+        assert client.get(f"/api/v1/listings/{area_only}").json()["location"]["approximate"] is True
+
+        near = client.get("/api/v1/listings", params={"q": marker, "near": "Lahore University of Management Sciences"}).json()
+        assert [item["id"] for item in near] == [pinned, area_only]
+
+        outside = client.patch(f"/api/v1/listings/{pinned}", json={"pin": {"lat": 24.86, "lng": 67.0}}, headers=owner)
+        assert outside.status_code == 422
+        removed = client.patch(f"/api/v1/listings/{pinned}", json={"pin": None}, headers=owner)
+        assert removed.status_code == 200, removed.text
+        assert removed.json()["pin"] is None and removed.json()["location"] is None
+        assert removed.json()["is_verified"] is False  # a moved or removed pin is checked again

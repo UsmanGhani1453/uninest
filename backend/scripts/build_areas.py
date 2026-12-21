@@ -90,12 +90,16 @@ def point(element: dict) -> tuple[float, float]:
     return round(where["lat"], 5), round(where["lon"], 5)
 
 
+def english_or_none(name: str) -> str | None:
+    return name if any("a" <= ch.lower() <= "z" for ch in name) else None
+
+
 def nearest(lat: float, lng: float, candidates: list[dict]) -> dict | None:
     best = min(candidates, key=lambda c: distance_m(lat, lng, c["lat"], c["lng"]), default=None)
     if best is None:
         return None
     # Keep the nearest place even when it only has an Urdu name; the page then shows its type alone.
-    name = best["name"] if any("a" <= ch.lower() <= "z" for ch in best["name"]) else None
+    name = english_or_none(best["name"])
     return {"name": name, "m": int(round(distance_m(lat, lng, best["lat"], best["lng"]), -1))}
 
 
@@ -152,6 +156,12 @@ def build() -> dict:
         "licence": "ODbL 1.0 (https://opendatacommons.org/licenses/odbl/)",
         "areas": areas,
         "universities": sorted(campuses, key=lambda u: u["name"].lower()),
+        # For listings with an exact pin: [name or null, lat, lng] per kind (null = no English name).
+        "places": {
+            label: sorted({(english_or_none(p["name"]), round(p["lat"], 5), round(p["lng"], 5)) for p in group}, key=str)
+            for label, group in groups.items()
+            if label != "university"
+        },
     }
 
 

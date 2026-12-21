@@ -13,6 +13,15 @@ class ListingRoom(BaseModel):
     seat_count: int = Field(ge=1, le=100)
 
 
+# Roughly Lahore and its edges; a pin outside this is almost certainly a mistake.
+LAHORE_BOUNDS = {"lat": (31.2, 31.75), "lng": (73.95, 74.6)}
+
+
+class MapPin(BaseModel):
+    lat: float = Field(ge=LAHORE_BOUNDS["lat"][0], le=LAHORE_BOUNDS["lat"][1])
+    lng: float = Field(ge=LAHORE_BOUNDS["lng"][0], le=LAHORE_BOUNDS["lng"][1])
+
+
 class Listing(Document):
     title: str = Field(min_length=5, max_length=140)
     description: str = Field(min_length=20, max_length=5000)
@@ -29,6 +38,8 @@ class Listing(Document):
     bathrooms: int = Field(default=1, ge=1)
     capacity: int = Field(default=1, ge=1)
     rooms: list[ListingRoom] = Field(default_factory=list)
+    # The building's exact spot, if the owner pinned it; otherwise maps use the area's centre.
+    pin: MapPin | None = None
     availability_version: int = 0
     owner_id: str
     is_verified: bool = False

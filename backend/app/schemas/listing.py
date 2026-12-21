@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
+from app.models.listing import MapPin
+
 
 AccommodationType = Literal["hostel", "apartment", "room"]
 
@@ -41,6 +43,7 @@ class ListingCreate(BaseModel):
     amenities: list[str] = Field(default_factory=list)
     image_urls: list[ImageUrl] = Field(default_factory=list, max_length=20)
     bathrooms: int = Field(default=1, ge=1)
+    pin: MapPin | None = None
 
 
 class ListingUpdate(BaseModel):
@@ -59,12 +62,14 @@ class ListingUpdate(BaseModel):
     amenities: list[str] | None = None
     image_urls: list[ImageUrl] | None = Field(default=None, max_length=20)
     bathrooms: int | None = Field(default=None, ge=1)
+    # Send null to remove the pin.
+    pin: MapPin | None = None
     is_available: bool | None = None
 
     @model_validator(mode="after")
     def fields_sent_must_have_values(self):
         # Leaving a field out keeps it; sending null would save an empty value the listing can't hold.
-        empty = sorted(name for name in self.model_fields_set if getattr(self, name) is None)
+        empty = sorted(name for name in self.model_fields_set - {"pin"} if getattr(self, name) is None)
         if empty:
             raise ValueError(f"These fields cannot be empty: {', '.join(empty)}.")
         return self
@@ -86,6 +91,7 @@ class NearbyPlace(BaseModel):
 class ListingLocation(BaseModel):
     lat: float
     lng: float
+    # False when the owner pinned the building; True when it's the centre of the listing's area.
     approximate: bool = True
 
 
@@ -106,6 +112,7 @@ class ListingResponse(BaseModel):
     bathrooms: int
     capacity: int
     rooms: list[ListingRoomInput] = Field(default_factory=list)
+    pin: MapPin | None = None
     owner_id: str
     is_verified: bool
     is_available: bool

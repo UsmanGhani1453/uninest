@@ -187,11 +187,11 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
             <ListingMap variant="browse" listings={listings} onOpen={openListing} campus={campus} />
           </Suspense>
           <p className="map-note">
-            Pins show each listing’s area, not its exact building.
+            Pins show the building when the owner has pinned it, otherwise the centre of its area.
             {unplaced > 0 && ` ${plural(unplaced, 'place')} with an area we can’t map ${unplaced === 1 ? 'is' : 'are'} only in the list.`}
           </p>
         </>}
-        {campus && listings.length > 0 && <p className="map-note near-note">Nearest first, measured in a straight line from {campus.name} to the centre of each place’s area. Places in areas we can’t map aren’t included.</p>}
+        {campus && listings.length > 0 && <p className="map-note near-note">Nearest first, measured in a straight line from {campus.name} to each building, or to the centre of its area if the owner hasn’t pinned it. Places we can’t map aren’t included.</p>}
         {!showMap && (listings.length === 0 && !loading
           ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>{campus ? `Try a wider distance from ${campus.short}, or a different budget.` : 'Try a different area or a wider budget.'}</p>{Object.values(appliedSearch).some(Boolean) && <button className="button button-secondary" onClick={() => applyNow(emptySearch)}>Clear all filters</button>}</div>
           : <div className="listing-grid">{listings.map((listing) => (

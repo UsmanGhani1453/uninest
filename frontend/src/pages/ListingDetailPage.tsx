@@ -102,7 +102,9 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           {location && (
             <div className="detail-block">
               <h2>Where you’ll be</h2>
-              <p className="muted location-note">The map shows the centre of {listing.area}, not the building itself. Distances are straight-line from there.</p>
+              <p className="muted location-note">{location.approximate
+                ? `The map shows the centre of ${listing.area}, not the building itself. Distances are straight-line from there.`
+                : 'The pin is the building’s location, set by the owner. Distances are straight-line from it.'}</p>
               <Suspense fallback={<div className="listing-map listing-map-detail map-loading" />}>
                 <ListingMap variant="detail" listing={{ ...listing, location }} />
               </Suspense>

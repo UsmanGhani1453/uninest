@@ -82,6 +82,9 @@ export function AdminPage({ session }: { session: Session }) {
                 <span>{listing.capacity} seats in {(listing.rooms ?? []).length || listing.bedrooms} rooms</span>
                 {(listing.rooms ?? []).map((room) => <span key={room.id}>{room.name}: {room.seat_count} seats</span>)}
                 {(listing.university_names ?? []).map((university) => <span key={university}>{university}</span>)}
+                {listing.pin
+                  ? <a href={`https://www.openstreetmap.org/?mlat=${listing.pin.lat}&mlon=${listing.pin.lng}#map=18/${listing.pin.lat}/${listing.pin.lng}`} target="_blank" rel="noreferrer">Check the pin on OpenStreetMap</a>
+                  : <span>No map pin</span>}
               </div>
               <small>Owner ID: {listing.owner_id}</small>
             </div>

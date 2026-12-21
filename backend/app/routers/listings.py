@@ -9,7 +9,7 @@ from app.models.listing import Listing, ListingRoom
 from app.models.user import User
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
-from app.services.areas import distance_m, find_area, find_university
+from app.services.areas import distance_m, find_area, find_university, listing_point, nearby_places
 from app.services.ratings import RatingSummary, rating_summaries
 from app.services.storage import save_image, uploaded_file_path
 
@@ -19,7 +19,12 @@ LISTING_CONTENT_FIELDS = set(ListingUpdate.model_fields) - {"is_available"}
 
 
 def to_response(item: Listing, rating: RatingSummary | None = None) -> ListingResponse:
-    area = find_area(item.area)
+    point = listing_point(item.area, item.pin)
+    if item.pin is not None:
+        nearby = nearby_places(item.pin.lat, item.pin.lng)
+    else:
+        area = find_area(item.area)
+        nearby = area["nearby"] if area else {}
     return ListingResponse(
         id=str(item.id), title=item.title, description=item.description,
         accommodation_type=item.accommodation_type, rent_per_month=item.rent_per_month,
@@ -31,8 +36,9 @@ def to_response(item: Listing, rating: RatingSummary | None = None) -> ListingRe
         is_available=item.is_available, is_rejected=item.is_rejected,
         verification_note=item.verification_note,
         reviewed_at=item.reviewed_at.isoformat() if item.reviewed_at else None,
-        location={"lat": area["lat"], "lng": area["lng"], "approximate": True} if area else None,
-        nearby=area["nearby"] if area else {},
+        pin=item.pin.model_dump() if item.pin else None,
+        location={"lat": point[0], "lng": point[1], "approximate": point[2]} if point else None,
+        nearby=nearby,
         rating=rating[0] if rating else None,
         review_count=rating[1] if rating else 0,
     )
@@ -94,13 +100,13 @@ async def search_listings(
     if campus is None:
         return await to_responses(await query.skip(skip).limit(limit).to_list())
 
-    # Distance comes from each listing's area, so sort here; fine for the city-sized catalogue UniNest serves.
+    # Distance comes from each listing's pin or area, so sort here; fine for the city-sized catalogue UniNest serves.
     placed = []
     for item in await query.to_list():
-        area = find_area(item.area)
-        if area is None:
+        point = listing_point(item.area, item.pin)
+        if point is None:
             continue
-        metres = distance_m(campus["lat"], campus["lng"], area["lat"], area["lng"])
+        metres = distance_m(campus["lat"], campus["lng"], point[0], point[1])
         if within_km is None or metres <= within_km * 1000:
             placed.append((metres, item))
     placed.sort(key=lambda pair: pair[0])  # stable, so equal distances stay newest first

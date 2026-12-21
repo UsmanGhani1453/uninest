@@ -1,14 +1,14 @@
 from fastapi import APIRouter
 
-from app.services.areas import area_names, attribution, universities
+from app.services.areas import area_points, attribution, universities
 
 router = APIRouter(prefix="/areas", tags=["areas"])
 
 
 @router.get("")
 async def list_areas() -> dict:
-    """Lahore area names UniNest can place on the map, for the listing form's suggestions."""
-    return {"areas": area_names(), "attribution": attribution()}
+    """Lahore areas UniNest can place on the map (name and centre), for the listing form."""
+    return {"areas": area_points(), "attribution": attribution()}
 
 
 @router.get("/universities")

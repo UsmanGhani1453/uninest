@@ -1,4 +1,4 @@
-import type { Listing } from './api/client'
+import type { Listing, MapPin } from './api/client'
 import { splitList } from './format'
 
 export type ListingForm = {
@@ -14,6 +14,8 @@ export type ListingForm = {
   image_urls: string[]
   bathrooms: string
   rooms: Array<{ id?: string; name: string; seat_count: string }>
+  /** The building's exact spot, or null to use the area's centre. */
+  pin: MapPin | null
 }
 
 /** The owner's unsaved listing form; App keeps it so it survives leaving the dashboard. */
@@ -36,6 +38,7 @@ export const emptyListingForm: ListingForm = {
   image_urls: [],
   bathrooms: '1',
   rooms: [{ name: 'Room 1', seat_count: '2' }],
+  pin: null,
 }
 
 export const emptyListingDraft: ListingDraft = { form: emptyListingForm, newImages: [], editing: null }
@@ -56,6 +59,7 @@ export function listingToForm(listing: Listing): ListingForm {
     rooms: listing.rooms?.length
       ? listing.rooms.map((room) => ({ id: room.id, name: room.name, seat_count: String(room.seat_count) }))
       : [{ name: 'Room 1', seat_count: String(Math.max(listing.capacity, 1)) }],
+    pin: listing.pin ?? null,
   }
 }
 
@@ -78,5 +82,6 @@ export function formToPayload(form: ListingForm, imageUrls: string[]) {
       name: room.name,
       seat_count: Number(room.seat_count),
     })),
+    pin: form.pin,
   }
 }

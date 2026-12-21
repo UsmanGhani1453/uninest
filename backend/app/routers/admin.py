@@ -40,6 +40,7 @@ async def pending_listings(_: User = Depends(require_roles("admin"))):
             "bathrooms": item.bathrooms,
             "capacity": item.capacity,
             "rooms": [room.model_dump() for room in item.rooms],
+            "pin": item.pin.model_dump() if item.pin else None,
             "owner_id": item.owner_id,
             "is_verified": item.is_verified,
             "is_available": item.is_available,
