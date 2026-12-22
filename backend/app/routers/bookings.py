@@ -14,7 +14,7 @@ from app.models.notification import Notification
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
-from app.services.booking_emails import email_new_request, request_expires_at
+from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -296,6 +296,7 @@ async def update_booking_status(
     request: Request,
     booking_id: str,
     payload: BookingStatusUpdate,
+    tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
 ):
     if not PydanticObjectId.is_valid(booking_id):
@@ -484,5 +485,7 @@ async def update_booking_status(
             status_code=503,
             detail="Could not confirm this booking because availability changed. Please retry.",
         ) from error
+    if item.status != previous_status and not is_student:
+        tasks.add_task(email_student_update, item)
     (result,) = await booking_dicts([item], include_student=not is_student)
     return result

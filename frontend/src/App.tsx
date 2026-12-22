@@ -15,7 +15,7 @@ import { OwnerDashboard } from './pages/OwnerDashboard'
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
 import { ProfilePage } from './pages/ProfilePage'
 import { StudentBookingsPage } from './pages/StudentBookingsPage'
-import { guardRoute, homePage, useRoute } from './routes'
+import { guardRoute, homePage, parseRoute, useRoute } from './routes'
 import type { Page } from './routes'
 import { emptySearch } from './search'
 import './App.css'
@@ -46,6 +46,9 @@ function App() {
   const [appliedSearch, setAppliedSearch] = useState(emptySearch)
   const [listingDraft, setListingDraft] = useState(emptyListingDraft)
 
+  // The page the site was opened on, for example from a link in an email, so signing in can lead there.
+  const [openedPage, setOpenedPage] = useState<Page | null>(() => parseRoute(window.location.pathname).page)
+
   const sessionRef = useRef(session)
   useEffect(() => {
     sessionRef.current = session
@@ -65,6 +68,7 @@ function App() {
     setError('')
     setNotice('')
     setSelectedListing(null)
+    setOpenedPage(null)
     navigate({ page: nextPage })
   }, [navigate])
 
@@ -72,6 +76,7 @@ function App() {
     setError('')
     setNotice('')
     setSelectedListing(listing)
+    setOpenedPage(null)
     navigate({ page: 'detail', listingId: listing.id })
   }, [navigate])
 
@@ -80,9 +85,12 @@ function App() {
   const signIn = useCallback((nextSession: Session) => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession))
     setSession(nextSession)
-    goTo(homePage(nextSession.user.role))
+    const role = nextSession.user.role
+    // Only pages that needed signing in, and only if this account may see them.
+    const wanted = openedPage === 'student' || openedPage === 'owner' || openedPage === 'admin' || openedPage === 'profile' ? openedPage : null
+    goTo(wanted && guardRoute({ page: wanted }, role).page === wanted ? wanted : homePage(role))
     setWelcomeUser(nextSession.user)
-  }, [goTo])
+  }, [goTo, openedPage])
 
   /** Saves changed account details, with a new token if the change replaced it. */
   const updateUser = useCallback((user: User, token?: string) => {

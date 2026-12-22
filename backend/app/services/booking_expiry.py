@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.models.booking import Booking
 from app.models.listing import Listing
 from app.models.notification import Notification
-from app.services.booking_emails import email_reminder
+from app.services.booking_emails import email_reminder, email_student_update
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -56,11 +56,16 @@ async def close_unanswered_requests(client: AsyncMongoClient) -> int:
     closed = 0
     for booking in overdue:
         try:
-            closed += await _close(client, booking)
+            was_closed = await _close(client, booking)
         except Exception:
             # For example, the owner answered at this very moment. One request mustn't hold up the
             # others, and the next check tries again.
             logger.warning("Could not close booking request %s; will retry", booking.id, exc_info=True)
+            continue
+        if was_closed:
+            closed += 1
+            booking.status = "expired"
+            await email_student_update(booking)
     return closed
 
 

@@ -1722,3 +1722,67 @@ def test_listing_can_be_deleted_once_its_stays_are_over():
         assert _raw_collection("reviews").count_documents({}) == 0
         history = client.get("/api/v1/bookings/mine", headers=student).json()
         assert [(item["status"], item["listing_title"]) for item in history] == [("approved", None)]
+
+
+def test_student_is_emailed_when_someone_else_settles_their_booking(sent_emails, monkeypatch):
+    with TestClient(app) as client:
+        owner_token, (listing_id, small_id, ignored_id) = _owner_with_verified_listings(
+            client, [{"title": "Nice place"}, {"title": "Full place"}, {"title": "Ignored place"}]
+        )
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        client.put(
+            "/api/v1/auth/me", json={"full_name": "Bilal Owner", "phone": "0300 7654321"}, headers=owner
+        )
+        owner_email = client.get("/api/v1/auth/me", headers=owner).json()["email"]
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Sana Student')}"}
+        rival = {"Authorization": f"Bearer {_register(client, 'student', 'Rival Student')}"}
+        student_email = client.get("/api/v1/auth/me", headers=student).json()["email"]
+
+        def settle(booking, status, headers=owner):
+            """Change a status and return the emails it caused."""
+            sent_emails.clear()
+            response = client.patch(
+                f"/api/v1/bookings/{booking['id']}/status", json={"status": status}, headers=headers
+            )
+            assert response.status_code == 200, response.text
+            return list(sent_emails)
+
+        # Approved: where to go and who to contact.
+        booking = _request_seat(client, listing_id, student)
+        (email,) = settle(booking, "approved")
+        text = _email_text(email)
+        assert (email["To"], email["Subject"]) == (student_email, "Booking approved: Nice place")
+        for expected in ("Room 1, seat 1", "1 Test Road, Lahore", "Bilal Owner", owner_email, "0300 7654321"):
+            assert expected in text
+        assert f"{settings.frontend_url}/bookings" in text and "ommission" not in text
+
+        (email,) = settle(booking, "cancelled")
+        assert email["Subject"] == "Booking cancelled: Nice place"
+        assert "The owner cancelled your booking" in _email_text(email)
+        assert owner_email not in _email_text(email)
+
+        # Declined by the owner, or because the last seat went to someone else.
+        (email,) = settle(_request_seat(client, listing_id, student), "rejected")
+        assert email["Subject"] == "Booking request declined: Nice place" and owner_email not in _email_text(email)
+        waiting, winner = _request_seat(client, small_id, student), _request_seat(client, small_id, rival)
+        settle(winner, "approved")
+        (email,) = settle(waiting, "approved")
+        assert email["Subject"] == "Booking request declined: Full place"
+        assert "No seats remain available" in _email_text(email)
+
+        # Nothing for their own cancellation.
+        assert settle(_request_seat(client, listing_id, student), "cancelled", headers=student) == []
+
+        ignored = _request_seat(client, ignored_id, student)
+        _age_booking(ignored["id"], days=8)
+        sent_emails.clear()
+        assert client.portal.call(close_unanswered_requests, app.state.mongo_client) == 1
+        (email,) = sent_emails
+        assert (email["To"], email["Subject"]) == (student_email, "Booking request closed: Ignored place")
+
+        def refuse(_message):
+            raise ConnectionRefusedError
+
+        last = _request_seat(client, listing_id, student)
+        monkeypatch.setattr("app.services.email._deliver", refuse)
+        assert settle(last, "approved") == []  # still approved while email is down

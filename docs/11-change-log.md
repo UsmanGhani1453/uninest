@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Emails to students about their bookings — 2026-12-22
+
+- Students get an email when their request is approved, declined or closed unanswered, and when the owner or an admin cancels their booking. Cancelling it themselves sends nothing.
+- The approval email has the room and seat, the address, and the owner's name, email and phone. The other emails never include the owner's contact details.
+- Opening a link to My bookings, the dashboard or the profile page while signed out now leads there after signing in.
+- If email is down, the change is still saved and still shows in the app; the email isn't sent again later.
+
 ## Delete a listing, and commission hidden from students — 2026-12-22
 
 - Owners can delete a listing from their dashboard, after confirming. It's refused while a request is unanswered or a stay is current or upcoming.
