@@ -25,8 +25,9 @@ Still to decide after the MVP:
 - Cancelling an approved booking releases its assigned seat for the requested dates. Cancellation is recorded with its timestamp and cancelling user's ID.
 - Cancellation does not trigger a payment, refund, or commission settlement; the MVP does not process payments.
 - Booking requests, approvals, rejections, and cancellations create persistent in-app notifications for the relevant student, owner, and administrators. Users can see their latest 50 notifications, unread counts, and mark notifications read.
-- In-app notifications are polled while signed in; they are not real-time push or email notifications.
+- In-app notifications are polled while signed in; they are not real-time push notifications.
 - A request the owner hasn't answered after 7 days (`BOOKING_REQUEST_DAYS`) closes by itself with status `expired`. The student and owner are notified, and the student can ask again.
+- Owners are emailed when a request arrives and once more a day before it closes.
 
 ### 3. Payment and settlement
 - Will UniNest collect money, facilitate payment, or track direct payments to owners?

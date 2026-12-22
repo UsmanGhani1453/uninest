@@ -2,7 +2,7 @@ from calendar import monthrange
 from datetime import date, datetime, timezone
 from typing import Iterable, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from beanie import PydanticObjectId
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
@@ -14,7 +14,7 @@ from app.models.notification import Notification
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
-from app.services.booking_expiry import request_expires_at
+from app.services.booking_emails import email_new_request, request_expires_at
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -175,6 +175,7 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
 async def create_booking(
     payload: BookingCreate,
     request: Request,
+    tasks: BackgroundTasks,
     user: User = Depends(require_roles("student")),
 ):
     if payload.move_in_date < date.today():
@@ -269,6 +270,7 @@ async def create_booking(
             status_code=503,
             detail="Could not save this booking request and its notifications. Please retry.",
         ) from error
+    tasks.add_task(email_new_request, item)
     return booking_dict(item, listing)
 
 

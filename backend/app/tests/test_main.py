@@ -12,7 +12,7 @@ from app.core.security import create_access_token
 from app.core.dependencies import get_current_user, get_optional_user
 from app.main import app
 from app.models.user import User
-from app.services.booking_expiry import close_unanswered_requests
+from app.services.booking_expiry import close_unanswered_requests, remind_owners
 
 
 def test_health():
@@ -1612,3 +1612,80 @@ def test_overdue_requests_close_when_the_app_starts():
                 break
             time.sleep(0.1)
         assert status == "expired"
+
+
+def _email_text(message) -> str:
+    return message.get_body(("plain",)).get_content()
+
+
+def test_owner_is_emailed_about_a_new_request(sent_emails, monkeypatch):
+    with TestClient(app) as client:
+        owner_token, (listing_id, other_id) = _owner_with_verified_listings(
+            client, [{"title": "Room <1>\nnear GCU"}, {}]
+        )
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        owner_email = client.get("/api/v1/auth/me", headers=owner).json()["email"]
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Sana {place} Khan')}"}
+        assert sent_emails == []
+        booking = client.post(
+            "/api/v1/bookings",
+            json={
+                "listing_id": listing_id,
+                "move_in_date": f"{date.today().year + 1}-02-03",
+                "duration_months": 3,
+                "student_message": "Is <b>WiFi</b> included?",
+            },
+            headers=student,
+        ).json()
+        (email,) = sent_emails
+        assert (email["To"], email["Subject"]) == (owner_email, "New booking request for Room <1> near GCU")
+        text, html = _email_text(email), email.get_body(("html",)).get_content()
+        assert "Sana {place} Khan would like a seat" in text
+        assert f"3 February {date.today().year + 1}" in text and "3 months" in text
+        assert "Is <b>WiFi</b> included?" in text and f"{settings.frontend_url}/owner" in text
+        assert "&lt;b&gt;WiFi" in html and "<b>WiFi" not in html and "Room &lt;1&gt;" in html
+
+        # Cancelling and asking again the same day doesn't send another; a different listing does.
+        client.patch(f"/api/v1/bookings/{booking['id']}/status", json={"status": "cancelled"}, headers=student)
+        _request_seat(client, listing_id, student)
+        assert len(sent_emails) == 1
+
+        def refuse(_message):
+            raise ConnectionRefusedError
+
+        monkeypatch.setattr("app.services.email._deliver", refuse)
+        assert _request_seat(client, other_id, student)["status"] == "pending"  # saved even if email is down
+
+
+def test_owner_is_reminded_once_a_day_before_a_request_closes(sent_emails, monkeypatch):
+    with TestClient(app) as client:
+        owner_token, listing_ids = _owner_with_verified_listings(
+            client, [{"title": f"{name} place"} for name in ("Early", "Due", "Answered", "Overdue")]
+        )
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Waiting Student')}"}
+        early, due, answered, overdue = (_request_seat(client, item, student)["id"] for item in listing_ids)
+        assert len(sent_emails) == 4
+        client.patch(f"/api/v1/bookings/{answered}/status", json={"status": "rejected"}, headers=owner)
+        _age_booking(early, days=5, hours=23)
+        _age_booking(due, days=6, hours=1)
+        _age_booking(answered, days=6, hours=1)
+        _age_booking(overdue, days=7, hours=1)
+        closes_at = {
+            item["id"]: item["expires_at"] for item in client.get("/api/v1/bookings/mine", headers=student).json()
+        }[due]
+        sent_emails.clear()
+
+        def refuse(_message):
+            raise ConnectionRefusedError
+
+        with monkeypatch.context() as patch:
+            patch.setattr("app.services.email._deliver", refuse)
+            assert client.portal.call(remind_owners) == 0
+        assert client.portal.call(remind_owners) == 1  # a failed one is tried again
+        assert client.portal.call(remind_owners) == 0
+        (email,) = sent_emails
+        assert email["Subject"] == "Closing soon: booking request for Due place"
+        lahore = datetime.fromisoformat(closes_at) + timedelta(hours=5)
+        hour, half = lahore.hour % 12 or 12, "am" if lahore.hour < 12 else "pm"
+        assert f"answer by {lahore.day} {lahore:%B} at {hour}:{lahore:%M} {half}." in _email_text(email)

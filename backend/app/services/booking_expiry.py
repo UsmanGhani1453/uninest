@@ -1,4 +1,4 @@
-"""Closes booking requests that an owner hasn't answered in time, so students aren't left waiting."""
+"""Follows up on booking requests an owner hasn't answered: a reminder a day before the deadline, then closing."""
 
 import asyncio
 import logging
@@ -11,14 +11,42 @@ from app.core.config import settings
 from app.models.booking import Booking
 from app.models.listing import Listing
 from app.models.notification import Notification
+from app.services.booking_emails import email_reminder
 
 logger = logging.getLogger("uvicorn.error")
 
 CHECK_EVERY = timedelta(minutes=10)
+REMIND_BEFORE = timedelta(days=1)
 
 
-def request_expires_at(booking: Booking) -> datetime:
-    return booking.created_at + timedelta(days=settings.BOOKING_REQUEST_DAYS)
+async def remind_owners() -> int:
+    """Email owners once about each request that closes within a day. Returns how many were sent."""
+    limit = timedelta(days=settings.BOOKING_REQUEST_DAYS)
+    if limit <= REMIND_BEFORE:
+        return 0  # the email about the new request has only just gone out
+    now = datetime.now(timezone.utc)
+    due = await Booking.find(
+        Booking.status == "pending",
+        Booking.reminder_sent_at == None,  # noqa: E711 - a database query, not a Python comparison
+        Booking.created_at <= now - limit + REMIND_BEFORE,
+        Booking.created_at > now - limit,
+    ).to_list()
+    sent = 0
+    bookings = Booking.get_pymongo_collection()
+    for booking in due:
+        # Marked first, so that two servers checking at once can't both send it.
+        marked = await bookings.update_one(
+            {"_id": booking.id, "status": "pending", "reminder_sent_at": None}, {"$set": {"reminder_sent_at": now}}
+        )
+        if marked.modified_count == 0:
+            continue
+        try:
+            await email_reminder(booking)
+            sent += 1
+        except Exception:
+            logger.warning("Could not send a reminder for booking request %s; will retry", booking.id, exc_info=True)
+            await bookings.update_one({"_id": booking.id}, {"$set": {"reminder_sent_at": None}})
+    return sent
 
 
 async def close_unanswered_requests(client: AsyncMongoClient) -> int:
@@ -76,13 +104,14 @@ async def _close(client: AsyncMongoClient, booking: Booking) -> bool:
     return True
 
 
-async def keep_closing_unanswered_requests(client: AsyncMongoClient) -> None:
+async def follow_up_requests(client: AsyncMongoClient) -> None:
     """Check now and then every few minutes, for as long as the app runs."""
     while True:
         try:
             closed = await close_unanswered_requests(client)
             if closed:
                 logger.info("Closed %d unanswered booking request(s)", closed)
+            await remind_owners()
         except Exception:
             # Whatever went wrong, one bad check mustn't end the checks for good.
             logger.exception("Could not check for unanswered booking requests")

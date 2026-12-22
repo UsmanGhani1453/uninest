@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Emails to owners about booking requests — 2026-12-22
+
+- Owners get an email when a student requests a seat (dates, message, deadline and a link to the dashboard), and one reminder a day before an unanswered request closes. Times in emails are Lahore time.
+- Asking again for the same listing within a day doesn't send another email. If email is down, the request is still saved; a reminder that couldn't be sent is tried again at the next check.
+- No reminder is sent if `BOOKING_REQUEST_DAYS` is 1.
+- Emails use the same settings as password resets, so they go to Mailpit by default. Tests never send real email.
+
 ## Unanswered booking requests close — 2026-12-22
 
 - A booking request the owner hasn't answered after 7 days closes by itself, with the new status `expired`. The student and owner each get a notification, and the student can ask again.
