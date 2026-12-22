@@ -1564,11 +1564,13 @@ p.sign-in-prompt,
   border-top: 1px solid var(--border);
 }
 
-.cancel-booking {
+.cancel-booking,
+.danger-text {
   color: var(--danger);
 }
 
-.cancel-booking:hover:not(:disabled) {
+.cancel-booking:hover:not(:disabled),
+.danger-text:hover:not(:disabled) {
   color: #8f1c13;
 }
 

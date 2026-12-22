@@ -1,13 +1,16 @@
 import re
+from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from beanie import PydanticObjectId
+from pymongo.errors import PyMongoError
 from app.core.config import settings
 from app.core.dependencies import get_optional_user, require_roles
 from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
 from app.models.user import User
+from app.routers.bookings import stay_end_date
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
 from app.services.amenities import AmenityFilter, amenity_query
@@ -258,22 +261,41 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
 
 
 @router.delete("/{listing_id}", status_code=204)
-async def delete_listing(listing_id: str, user: User = Depends(require_roles("owner", "admin"))):
+async def delete_listing(
+    listing_id: str, request: Request, user: User = Depends(require_roles("owner", "admin"))
+):
     if not PydanticObjectId.is_valid(listing_id):
         raise HTTPException(status_code=404, detail="Listing not found")
-    item = await Listing.get(listing_id)
-    if not item or (item.owner_id != str(user.id) and user.role != "admin"):
-        raise HTTPException(status_code=404, detail="Listing not found")
-    open_booking = await Booking.find_one(
-        Booking.listing_id == str(item.id),
-        {"status": {"$in": ["pending", "approved"]}},
-    )
-    if open_booking:
+    try:
+        # Approving a booking also writes to the listing, so one can't slip in between this check and the delete.
+        async with request.app.state.mongo_client.start_session() as session:
+            async with await session.start_transaction():
+                item = await Listing.get(listing_id, session=session)
+                if not item or (item.owner_id != str(user.id) and user.role != "admin"):
+                    raise HTTPException(status_code=404, detail="Listing not found")
+                bookings = await Booking.find(
+                    Booking.listing_id == listing_id,
+                    {"status": {"$in": ["pending", "approved"]}},
+                    session=session,
+                ).to_list()
+                # Bookings stay "approved" after the stay, so finished ones don't count.
+                if any(
+                    booking.status == "pending"
+                    or stay_end_date(booking.move_in_date, booking.duration_months) > date.today()
+                    for booking in bookings
+                ):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "This listing has booking requests to answer, or current or upcoming stays. "
+                            "Settle those first, or mark the listing unavailable instead."
+                        ),
+                    )
+                await item.delete(session=session)
+                # Past bookings stay for history; reviews and photos belong only to this listing.
+                await Review.find(Review.listing_id == listing_id, session=session).delete(session=session)
+    except PyMongoError as error:
         raise HTTPException(
-            status_code=409,
-            detail="This listing has pending or approved bookings. Resolve them or mark the listing unavailable instead.",
-        )
-    await item.delete()
-    # Past bookings stay for history; reviews and photos belong only to this listing.
-    await Review.find(Review.listing_id == str(item.id)).delete()
+            status_code=503, detail="This listing changed while it was being deleted. Please try again."
+        ) from error
     await delete_unused_uploads(item.image_urls)

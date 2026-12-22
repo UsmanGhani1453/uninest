@@ -91,8 +91,6 @@ export type Booking = {
   seat_number: number | null
   monthly_rent_snapshot: number
   security_deposit_snapshot: number
-  commission_rate_snapshot: number
-  commission_amount_snapshot: number
   status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired'
   resolution_note: string | null
   cancelled_at: string | null
@@ -104,6 +102,8 @@ export type Booking = {
   listing_title: string | null
   has_review?: boolean
   // Only sent to the listing owner and admins.
+  commission_rate_snapshot?: number
+  commission_amount_snapshot?: number
   student_name?: string
   student_email?: string
   student_phone?: string | null
@@ -231,6 +231,8 @@ export const api = {
     (await uploadFile<{ url: string }>('POST', '/listings/images', token, file)).url,
   updateListing: (token: string, id: string, data: Record<string, unknown>) =>
     request<Listing>(`/listings/${encodeURIComponent(id)}`, { method: 'PATCH', token, body: data }),
+  deleteListing: (token: string, id: string) =>
+    request<void>(`/listings/${encodeURIComponent(id)}`, { method: 'DELETE', token }),
   pendingListings: (token: string) => request<Listing[]>('/admin/listings/pending', { token }),
   verifyListing: (token: string, id: string) =>
     request(`/admin/listings/${encodeURIComponent(id)}/verify`, { method: 'PATCH', token }),

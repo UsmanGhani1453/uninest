@@ -45,7 +45,11 @@ export function BookingCard({ booking, onChange, onReviewed, ownerView = false }
       {booking.resolution_note && <p className="review-note">{booking.resolution_note}</p>}
       {booking.status === 'cancelled' && booking.cancelled_at && <p className="muted">Cancelled on {booking.cancelled_at.slice(0, 10)}</p>}
       {booking.student_message && <p className="booking-message">“{booking.student_message}”</p>}
-      <p className="booking-estimate">Commission estimate: {money(booking.commission_amount_snapshot)} ({Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent). No online payment is collected.</p>
+      <p className="booking-estimate">
+        {ownerView && booking.commission_amount_snapshot !== undefined && booking.commission_rate_snapshot !== undefined
+          && `Commission estimate: ${money(booking.commission_amount_snapshot)} (${Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent). `}
+        No online payment is collected.
+      </p>
       {booking.status === 'pending' && booking.expires_at && (
         <p className="booking-deadline"><Icon name="clock" size={16} /> {ownerView
           ? <>Closes on {dateAndTime(booking.expires_at)} if it isn’t answered.</>

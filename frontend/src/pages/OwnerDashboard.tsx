@@ -8,8 +8,8 @@ import { useBookingStatusUpdater } from '../booking-actions'
 import { BookingCard } from '../components/BookingCard'
 import { ListingEditor } from '../components/ListingEditor'
 import { RatingBadge } from '../components/Reviews'
-import { messageOf, money } from '../format'
-import { listingToForm } from '../listing-form'
+import { messageOf, money, plural } from '../format'
+import { emptyListingDraft, listingToForm } from '../listing-form'
 import type { ListingDraft } from '../listing-form'
 import { useReload } from '../use-reload'
 
@@ -23,6 +23,7 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
   const { setLoading, showError, showNotice, clearError, openListing } = useApp()
   const [listings, setListings] = useState<Listing[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [reloadKey, reload] = useReload()
   const updateBookingStatus = useBookingStatusUpdater(session.token, reload)
 
@@ -67,6 +68,24 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
     }
   }
 
+  async function deleteListing(listing: Listing) {
+    const contents = listing.review_count ? `page, photos and ${plural(listing.review_count, 'review')}` : 'page and photos'
+    if (!window.confirm(`Delete “${listing.title}”? Its ${contents} will be removed for good. To hide it for now, choose “Mark unavailable” instead.`)) return
+    clearError()
+    setDeletingId(listing.id)
+    try {
+      await api.deleteListing(session.token, listing.id)
+      // Don't leave the form editing a listing that no longer exists.
+      onDraftChange((current) => (current.editing?.id === listing.id ? emptyListingDraft : current))
+      showNotice('Listing deleted.')
+      reload()
+    } catch (error) {
+      showError(messageOf(error, 'Unable to delete this listing.'))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <section className="dashboard-section content-section">
       <div className="dashboard-header">
@@ -92,6 +111,7 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
                     <button className="text-button" onClick={() => openListing(listing)}>{listing.is_verified && listing.is_available ? 'View' : 'Preview'}</button>
                     <button className="text-button" onClick={() => startEditing(listing)}>Edit</button>
                     <button className="text-button" onClick={() => void toggleAvailability(listing)}>{listing.is_available ? 'Mark unavailable' : 'Mark available'}</button>
+                    <button className="text-button danger-text" disabled={deletingId === listing.id} onClick={() => void deleteListing(listing)}>{deletingId === listing.id ? 'Deleting…' : 'Delete'}</button>
                   </div>
                 </article>
               ))}</div>}

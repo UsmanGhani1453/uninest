@@ -102,11 +102,13 @@ def booking_dict(
     student: User | None = None,
     has_review: bool = False,
     owner: User | None = None,
+    include_commission: bool = False,
 ) -> dict:
     """Serialize a booking.
 
     Pass the student only for owner/admin views, and the owner only for the student's view: each
     side gets the other's contact details, and students get the owner's only once approved.
+    Commission is between UniNest and the owner, so leave it out of anything a student gets.
     """
     data = {
         "id": str(item.id), "listing_id": item.listing_id, "student_id": item.student_id,
@@ -115,8 +117,6 @@ def booking_dict(
         "room_id": item.room_id, "room_name": item.room_name_snapshot,
         "seat_number": item.seat_number,
         "security_deposit_snapshot": item.security_deposit_snapshot,
-        "commission_rate_snapshot": item.commission_rate_snapshot,
-        "commission_amount_snapshot": item.commission_amount_snapshot,
         "status": item.status, "resolution_note": item.resolution_note,
         "cancelled_at": item.cancelled_at, "cancelled_by": item.cancelled_by,
         "student_message": item.student_message,
@@ -126,6 +126,9 @@ def booking_dict(
         "listing_title": listing.title if listing else None,
         "has_review": has_review,
     }
+    if include_commission:
+        data["commission_rate_snapshot"] = item.commission_rate_snapshot
+        data["commission_amount_snapshot"] = item.commission_amount_snapshot
     if student is not None:
         data["student_name"] = student.full_name
         data["student_email"] = student.email
@@ -166,6 +169,7 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
             students.get(item.student_id) if include_student else None,
             has_review=str(item.id) in reviewed,
             owner=owners.get(item.owner_id),
+            include_commission=include_student,
         )
         for item in items
     ]

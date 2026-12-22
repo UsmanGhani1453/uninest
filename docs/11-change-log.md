@@ -11,6 +11,12 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Delete a listing, and commission hidden from students — 2026-12-22
+
+- Owners can delete a listing from their dashboard, after confirming. It's refused while a request is unanswered or a stay is current or upcoming.
+- Finished stays no longer block deleting a listing. Before, any approved booking did, for good, because bookings stay "approved" after the stay ends.
+- Students no longer see the commission estimate, in the app or in the API's answers. Owners and admins still do.
+
 ## Emails to owners about booking requests — 2026-12-22
 
 - Owners get an email when a student requests a seat (dates, message, deadline and a link to the dashboard), and one reminder a day before an unanswered request closes. Times in emails are Lahore time.

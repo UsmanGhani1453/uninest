@@ -6,7 +6,7 @@ This document prevents unresolved assumptions from becoming hidden in code.
 
 ### 1. Commission
 Presentation: 20% commission on each booking.
-**MVP rule:** Store a commission estimate equal to the configured rate multiplied by one month's per-seat rent when the request is created. This is a snapshot only; the MVP does not collect or settle commission.
+**MVP rule:** Store a commission estimate equal to the configured rate multiplied by one month's per-seat rent when the request is created. This is a snapshot only; the MVP does not collect or settle commission. Only owners and admins see it.
 Still to decide after the MVP:
 - Who pays the commission: student, owner, or a defined split?
 - When is commission earned: booking request, owner acceptance, payment, move-in, or completed stay?
@@ -27,6 +27,7 @@ Still to decide after the MVP:
 - Booking requests, approvals, rejections, and cancellations create persistent in-app notifications for the relevant student, owner, and administrators. Users can see their latest 50 notifications, unread counts, and mark notifications read.
 - In-app notifications are polled while signed in; they are not real-time push notifications.
 - A request the owner hasn't answered after 7 days (`BOOKING_REQUEST_DAYS`) closes by itself with status `expired`. The student and owner are notified, and the student can ask again.
+- Owners can delete a listing with no unanswered requests and no current or upcoming stays. Its photos and reviews go too; past bookings stay in both sides' history.
 - Owners are emailed when a request arrives and once more a day before it closes.
 
 ### 3. Payment and settlement

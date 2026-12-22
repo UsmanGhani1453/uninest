@@ -342,10 +342,7 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
         assert first_data["status"] == "pending"
         assert first_data["monthly_rent_snapshot"] == 25000
         assert first_data["security_deposit_snapshot"] == 10000
-        assert first_data["commission_rate_snapshot"] == settings.BOOKING_COMMISSION_RATE
-        assert first_data["commission_amount_snapshot"] == round(
-            25000 * settings.BOOKING_COMMISSION_RATE, 2
-        )
+        assert not [key for key in first_data if "commission" in key]  # students don't see it
 
         owner_notifications = client.get(
             "/api/v1/notifications",
@@ -430,6 +427,8 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
         )
         assert owner_bookings.status_code == 200
         owner_view = next(x for x in owner_bookings.json() if x["id"] == first_data["id"])
+        assert owner_view["commission_rate_snapshot"] == settings.BOOKING_COMMISSION_RATE
+        assert owner_view["commission_amount_snapshot"] == round(25000 * settings.BOOKING_COMMISSION_RATE, 2)
         assert owner_view["listing_title"] == "Booking Test Hostel Room"
         assert owner_view["student_name"] == "Booking Flow Student"
         assert owner_view["student_email"].startswith("booking.student.")
@@ -1689,3 +1688,37 @@ def test_owner_is_reminded_once_a_day_before_a_request_closes(sent_emails, monke
         lahore = datetime.fromisoformat(closes_at) + timedelta(hours=5)
         hour, half = lahore.hour % 12 or 12, "am" if lahore.hour < 12 else "pm"
         assert f"answer by {lahore.day} {lahore:%B} at {hour}:{lahore:%M} {half}." in _email_text(email)
+
+
+def test_listing_can_be_deleted_once_its_stays_are_over():
+    with TestClient(app) as client:
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        other_owner = {"Authorization": f"Bearer {_register(client, 'owner', 'Other Owner')}"}
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Past Student')}"}
+        path = f"/api/v1/listings/{listing_id}"
+        booking = _request_seat(client, listing_id, student)
+        assert client.delete(path, headers=owner).status_code == 409  # waiting for an answer
+        approved = client.patch(f"/api/v1/bookings/{booking['id']}/status", json={"status": "approved"}, headers=owner)
+        assert approved.json()["status"] == "approved"
+        mine = client.get("/api/v1/bookings/mine", headers=student).json()[0]
+        assert not [key for key in mine if "commission" in key]
+
+        def move_in(day: date) -> None:
+            _raw_collection("bookings").update_one(
+                {"_id": PydanticObjectId(booking["id"])},
+                {"$set": {"move_in_date": datetime(day.year, day.month, day.day)}},
+            )
+
+        assert client.delete(path, headers=owner).status_code == 409  # not moved in yet
+        move_in(date.today() - timedelta(days=5))
+        blocked = client.delete(path, headers=owner)
+        assert blocked.status_code == 409 and "mark the listing unavailable" in blocked.json()["detail"]
+        move_in(date.today() - timedelta(days=40))
+        _add_reviews(listing_id, 5)
+        assert client.delete(path, headers=other_owner).status_code == 404
+        assert client.delete(path, headers=owner).status_code == 204
+        assert client.delete(path, headers=owner).status_code == 404
+        assert _raw_collection("reviews").count_documents({}) == 0
+        history = client.get("/api/v1/bookings/mine", headers=student).json()
+        assert [(item["status"], item["listing_title"]) for item in history] == [("approved", None)]
