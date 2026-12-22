@@ -127,10 +127,12 @@ def booking_dict(
         data["student_name"] = student.full_name
         data["student_email"] = student.email
         data["student_phone"] = student.phone
+        data["student_avatar_url"] = student.avatar_url
     if owner is not None and item.status == "approved":
         data["owner_name"] = owner.full_name
         data["owner_email"] = owner.email
         data["owner_phone"] = owner.phone
+        data["owner_avatar_url"] = owner.avatar_url
     return data
 
 

@@ -11,6 +11,8 @@ export type User = {
   email: string
   role: 'student' | 'owner' | 'admin'
   phone: string | null
+  /** Missing from sessions saved before profile pictures existed. */
+  avatar_url?: string | null
   is_verified: boolean
 }
 
@@ -103,10 +105,12 @@ export type Booking = {
   student_name?: string
   student_email?: string
   student_phone?: string | null
+  student_avatar_url?: string | null
   // Only sent to the student, and only while the booking is approved.
   owner_name?: string
   owner_email?: string
   owner_phone?: string | null
+  owner_avatar_url?: string | null
 }
 
 export type Notification = {
@@ -181,17 +185,16 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return response.json() as Promise<T>
 }
 
-async function uploadImage(token: string, file: File): Promise<string> {
+async function uploadFile<T>(method: string, path: string, token: string, file: File): Promise<T> {
   const formData = new FormData()
   formData.append('file', file)
-  const response = await fetch(`${API_BASE_URL}/listings/images`, {
-    method: 'POST',
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
   })
   if (!response.ok) throw await failure(response, `Image upload failed (${response.status})`, token)
-  const result = await response.json() as { url: string }
-  return result.url
+  return response.json() as Promise<T>
 }
 
 export const api = {
@@ -199,6 +202,13 @@ export const api = {
     request<{ access_token: string; user: User }>('/auth/register', { method: 'POST', body: data }),
   login: (email: string, password: string) =>
     request<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } }),
+  me: (token: string) => request<User>('/auth/me', { token }),
+  updateProfile: (token: string, data: { full_name: string; phone: string }) =>
+    request<User>('/auth/me', { method: 'PUT', token, body: data }),
+  changePassword: (token: string, data: { current_password: string; new_password: string }) =>
+    request<void>('/auth/me/password', { method: 'POST', token, body: data }),
+  uploadAvatar: (token: string, file: File) => uploadFile<User>('PUT', '/auth/me/avatar', token, file),
+  removeAvatar: (token: string) => request<User>('/auth/me/avatar', { method: 'DELETE', token }),
   listings: (filters: URLSearchParams = new URLSearchParams()) =>
     request<Listing[]>(`/listings${filters.size ? `?${filters.toString()}` : ''}`),
   /** With the owner's or an admin's token, an unpublished listing opens too, as a preview. */
@@ -211,7 +221,8 @@ export const api = {
   myListings: (token: string) => request<Listing[]>('/listings/mine', { token }),
   createListing: (token: string, data: Record<string, unknown>) =>
     request<Listing>('/listings', { method: 'POST', token, body: data }),
-  uploadListingImage: uploadImage,
+  uploadListingImage: async (token: string, file: File) =>
+    (await uploadFile<{ url: string }>('POST', '/listings/images', token, file)).url,
   updateListing: (token: string, id: string, data: Record<string, unknown>) =>
     request<Listing>(`/listings/${encodeURIComponent(id)}`, { method: 'PATCH', token, body: data }),
   pendingListings: (token: string) => request<Listing[]>('/admin/listings/pending', { token }),

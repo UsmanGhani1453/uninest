@@ -1236,3 +1236,110 @@ def test_signup_phone_is_checked_and_optional():
         assert signup("  ").json()["user"]["phone"] is None
         for bad in ("call me", "123", "1" * 20):
             assert signup(bad).status_code == 422, bad
+
+
+def test_profile_name_and_phone_can_be_changed():
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {_register(client, 'owner', 'Old Name')}"}
+        url = "/api/v1/auth/me"
+        assert client.put(url, json={"full_name": "New Name", "phone": None}).status_code == 401
+        saved = client.put(url, json={"full_name": " New Name ", "phone": " 0300 1234567 "}, headers=headers)
+        assert saved.status_code == 200, saved.text
+        assert (saved.json()["full_name"], saved.json()["phone"]) == ("New Name", "0300 1234567")
+        # Role and email can't be changed this way, and bad values change nothing.
+        client.put(
+            url,
+            json={"full_name": "New Name", "phone": "0300 1234567", "role": "admin", "email": "x@example.com"},
+            headers=headers,
+        )
+        for bad in ({"full_name": "  ", "phone": None}, {"full_name": "Fine Name", "phone": "call me"}, {"phone": None}):
+            assert client.put(url, json=bad, headers=headers).status_code == 422, bad
+        assert client.get(url, headers=headers).json() == saved.json()
+        assert client.put(url, json={"full_name": "New Name", "phone": ""}, headers=headers).json()["phone"] is None
+
+
+def test_password_change_needs_the_current_password():
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {_register(client, 'student', 'Password Person')}"}
+        email = client.get("/api/v1/auth/me", headers=headers).json()["email"]
+
+        def change(current, new):
+            return client.post(
+                "/api/v1/auth/me/password",
+                json={"current_password": current, "new_password": new},
+                headers=headers,
+            ).status_code
+
+        def login(password):
+            return client.post("/api/v1/auth/login", json={"email": email, "password": password}).status_code
+
+        assert change("WrongPass123!", "BrandNewPass1!") == 400
+        assert change("SecurePass123!", "SecurePass123!") == 400
+        assert change("SecurePass123!", "short") == 422
+        assert login("SecurePass123!") == 200
+        assert change("SecurePass123!", "BrandNewPass1!") == 204
+        assert (login("SecurePass123!"), login("BrandNewPass1!")) == (401, 200)
+
+
+def test_profile_picture_upload_replace_and_remove(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {_register(client, 'student', 'Picture Person')}"}
+        url = "/api/v1/auth/me/avatar"
+
+        def upload(content=PNG_BYTES):
+            return client.put(url, files={"file": ("me.png", content, "image/png")}, headers=headers)
+
+        assert client.get("/api/v1/auth/me", headers=headers).json()["avatar_url"] is None
+        first = upload().json()["avatar_url"]
+        assert (tmp_path / first.removeprefix("/uploads/")).exists()
+        assert upload(b"<html></html>").status_code == 415
+        assert client.get("/api/v1/auth/me", headers=headers).json()["avatar_url"] == first
+
+        second = upload().json()["avatar_url"]
+        assert not (tmp_path / first.removeprefix("/uploads/")).exists()
+
+        # An owner putting the picture on a listing and taking it off again must not delete it.
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{"image_urls": [second]}])
+        edited = client.patch(
+            f"/api/v1/listings/{listing_id}",
+            json={"image_urls": []},
+            headers={"Authorization": f"Bearer {owner_token}"},
+        )
+        assert edited.status_code == 200, edited.text
+        assert (tmp_path / second.removeprefix("/uploads/")).exists()
+
+        assert client.delete(url, headers=headers).json()["avatar_url"] is None
+        assert list(tmp_path.iterdir()) == []
+        assert client.delete(url, headers=headers).status_code == 200
+
+
+def test_booking_contacts_include_profile_pictures(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(app) as client:
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Picture Student')}"}
+        owner_avatar, student_avatar = (
+            client.put(
+                "/api/v1/auth/me/avatar", files={"file": ("me.png", PNG_BYTES, "image/png")}, headers=headers
+            ).json()["avatar_url"]
+            for headers in (owner, student)
+        )
+        booking = client.post(
+            "/api/v1/bookings",
+            json={
+                "listing_id": listing_id,
+                "move_in_date": (date.today() + timedelta(days=30)).isoformat(),
+                "duration_months": 1,
+            },
+            headers=student,
+        ).json()
+        assert "owner_avatar_url" not in client.get("/api/v1/bookings/mine", headers=student).json()[0]
+        approved = client.patch(
+            f"/api/v1/bookings/{booking['id']}/status", json={"status": "approved"}, headers=owner
+        ).json()
+        assert approved["student_avatar_url"] == student_avatar
+        mine = client.get("/api/v1/bookings/mine", headers=student).json()[0]
+        assert mine["owner_avatar_url"] == owner_avatar
+        assert "student_avatar_url" not in mine

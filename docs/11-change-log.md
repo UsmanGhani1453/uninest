@@ -11,6 +11,14 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Profile page and pictures — 2026-12-22
+
+- Everyone signed in has a profile page at `/profile`, opened from their name in the header: change name and phone number, change password, and add, change or remove a profile picture. Email and role can't be changed there.
+- Pictures are cropped to a centred square and shrunk to 512 px in the browser, which also drops location data saved by phones. Owners see the student's picture with booking requests; students see the owner's once their booking is approved. Public reviews don't show pictures.
+- API: `PUT /auth/me`, `POST /auth/me/password`, `PUT` and `DELETE /auth/me/avatar`. A replaced or removed picture's file is deleted unless a listing or another profile uses it.
+- Success and error messages on every page now stay in view below the header while scrolling.
+- Changing a password doesn't sign out other devices; their sessions still end within the normal token lifetime.
+
 ## Photo gallery, owner contact, phone numbers and listing news — 2026-12-22
 
 - Listing pages show up to five photos and open all of them in a full-screen viewer (arrow keys, Escape); phones show one photo and a button for the rest.

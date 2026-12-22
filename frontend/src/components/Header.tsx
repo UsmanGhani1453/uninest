@@ -1,5 +1,6 @@
 import { useApp } from '../app-context'
 import type { Page } from '../routes'
+import { Avatar } from './Avatar'
 import { Brand } from './Brand'
 import { NotificationsMenu } from './NotificationsMenu'
 
@@ -26,10 +27,10 @@ export function Header({ page, onSignOut }: { page: Page; onSignOut: () => void 
             ? <>
               {/* Keyed by user so a different account never sees the previous one's notifications. */}
               <NotificationsMenu key={session.user.id} session={session} />
-              <span className="user-greeting" title={session.user.email}>
-                <span className="avatar" aria-hidden="true">{session.user.full_name.slice(0, 1).toUpperCase()}</span>
+              <button className={page === 'profile' ? 'user-greeting active' : 'user-greeting'} title="My profile" aria-label="My profile" onClick={() => goTo('profile')}>
+                <Avatar name={session.user.full_name} url={session.user.avatar_url} />
                 <span className="user-name">{session.user.full_name.split(' ')[0]}</span>
-              </span>
+              </button>
               <button className="button button-ghost button-small" onClick={onSignOut}>Sign out</button>
             </>
             : <button className="button button-primary button-small" onClick={() => goTo('auth')}>Sign in</button>}

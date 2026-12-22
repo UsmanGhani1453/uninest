@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin'
+export type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin' | 'profile'
 export type Route = { page: Page; listingId?: string }
 type Role = 'student' | 'owner' | 'admin'
 
@@ -10,6 +10,7 @@ const pagePaths: Record<Exclude<Page, 'detail'>, string> = {
   student: '/bookings',
   owner: '/owner',
   admin: '/admin',
+  profile: '/profile',
 }
 
 export function parseRoute(pathname: string): Route {
@@ -39,6 +40,7 @@ export function homePage(role: Role): Exclude<Page, 'detail'> {
 /** Sends signed-out visitors to sign-in and other roles away from dashboards that aren't theirs. */
 export function guardRoute(route: Route, role: Role | null): Route {
   if (route.page === 'auth' && role) return { page: homePage(role) }
+  if (route.page === 'profile' && !role) return { page: 'auth' }
   if (route.page === 'owner' || route.page === 'student' || route.page === 'admin') {
     if (!role) return { page: 'auth' }
     if (role !== route.page) return { page: 'browse' }

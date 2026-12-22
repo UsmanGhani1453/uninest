@@ -12,6 +12,7 @@ import { AuthPage } from './pages/AuthPage'
 import { BrowsePage } from './pages/BrowsePage'
 import { ListingDetailPage } from './pages/ListingDetailPage'
 import { OwnerDashboard } from './pages/OwnerDashboard'
+import { ProfilePage } from './pages/ProfilePage'
 import { StudentBookingsPage } from './pages/StudentBookingsPage'
 import { guardRoute, homePage, useRoute } from './routes'
 import type { Page } from './routes'
@@ -82,6 +83,15 @@ function App() {
     setWelcomeUser(nextSession.user)
   }, [goTo])
 
+  const updateUser = useCallback((user: User) => {
+    const current = sessionRef.current
+    // The answer may arrive after signing out, or for a different account.
+    if (current?.user.id !== user.id) return
+    const nextSession = { ...current, user }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession))
+    setSession(nextSession)
+  }, [])
+
   const signOut = useCallback(() => {
     localStorage.removeItem(SESSION_KEY)
     setSession(null)
@@ -117,8 +127,10 @@ function App() {
       <div className="app-shell">
         <Header page={page} onSignOut={signOut} />
         <main>
-          {error && <div className="alert alert-error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
-          {notice && <div className="alert alert-success" role="status"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
+          <div className="alerts">
+            {error && <div className="alert alert-error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
+            {notice && <div className="alert alert-success" role="status"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
+          </div>
           {loading && <div className="loading-bar" aria-label="Loading" />}
 
           {page === 'browse' && (
@@ -141,6 +153,7 @@ function App() {
             <OwnerDashboard session={session} draft={listingDraft} onDraftChange={setListingDraft} />
           )}
           {page === 'student' && session?.user.role === 'student' && <StudentBookingsPage session={session} />}
+          {page === 'profile' && session && <ProfilePage key={session.user.id} session={session} onUserChange={updateUser} />}
           {page === 'admin' && session?.user.role === 'admin' && <AdminPage session={session} />}
         </main>
         <footer className="site-footer">

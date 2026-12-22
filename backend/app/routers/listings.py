@@ -11,7 +11,8 @@ from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
 from app.services.areas import distance_m, find_area, find_university, listing_point, nearby_places
 from app.services.ratings import RatingSummary, rating_summaries
-from app.services.storage import save_image, uploaded_file_path
+from app.services.storage import save_image
+from app.services.uploads import delete_unused_uploads
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
@@ -219,14 +220,6 @@ async def update_listing(listing_id: str, payload: ListingUpdate, user: User = D
     await delete_unused_uploads(removed_images)
     (response,) = await to_responses([item])
     return response
-
-
-async def delete_unused_uploads(urls) -> None:
-    """Delete uploaded photo files that no listing uses any more."""
-    for url in urls:
-        path = uploaded_file_path(url, settings.UPLOAD_DIR)
-        if path and not await Listing.find_one({"image_urls": url}):
-            path.unlink(missing_ok=True)
 
 
 @router.delete("/{listing_id}", status_code=204)

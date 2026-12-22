@@ -16,9 +16,12 @@ def _check_phone(value: str | None) -> str | None:
 Phone = Annotated[str | None, Field(max_length=30), AfterValidator(_check_phone)]
 
 
+# Trimmed before the length check, so a name of spaces is refused with a clear message.
+FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+
+
 class RegisterRequest(BaseModel):
-    # Trimmed before the length check, so a name of spaces is refused with a clear message.
-    full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    full_name: FullName
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: Literal["student", "owner"] = "student"
@@ -30,12 +33,25 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class ProfileUpdate(BaseModel):
+    """Both fields are always sent; a null or blank phone removes the number."""
+
+    full_name: FullName
+    phone: Phone
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserResponse(BaseModel):
     id: str
     full_name: str
     email: EmailStr
     role: str
     phone: str | None = None
+    avatar_url: str | None = None
     is_verified: bool
 
 

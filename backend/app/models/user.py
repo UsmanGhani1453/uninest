@@ -8,6 +8,8 @@ class User(Document):
     full_name: str = Field(min_length=2, max_length=100)
     email: Indexed(EmailStr, unique=True)
     phone: str | None = None
+    # An uploaded picture, e.g. "/uploads/<name>.jpg".
+    avatar_url: str | None = None
     password_hash: str
     role: Literal["student", "owner", "admin"] = "student"
     is_active: bool = True
