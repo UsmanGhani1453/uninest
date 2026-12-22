@@ -11,6 +11,8 @@ class User(Document):
     # An uploaded picture, e.g. "/uploads/<name>.jpg".
     avatar_url: str | None = None
     password_hash: str
+    # Goes up when the password changes; sign-ins from before then stop working.
+    token_version: int = 0
     role: Literal["student", "owner", "admin"] = "student"
     is_active: bool = True
     is_verified: bool = False

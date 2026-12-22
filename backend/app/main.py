@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pymongo import AsyncMongoClient
 
 from app.core.config import settings
-from app.models import Booking, Listing, Notification, Review, User
+from app.models import Booking, Listing, Notification, PasswordReset, Review, User
 from app.routers import admin, areas, auth, bookings, listings, notifications, reviews
 
 UPLOAD_PATH = Path(settings.UPLOAD_DIR)
@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
     await client.admin.command("ping")
     await init_beanie(
         database=client[settings.DATABASE_NAME],
-        document_models=[User, Listing, Booking, Review, Notification],
+        document_models=[User, Listing, Booking, Review, Notification, PasswordReset],
     )
     app.state.mongo_client = client
     yield

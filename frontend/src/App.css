@@ -1273,6 +1273,18 @@ p.sign-in-prompt,
   font-size: 13px;
 }
 
+.auth-forgot {
+  justify-self: start;
+}
+
+.auth-sent {
+  overflow-wrap: anywhere;
+}
+
+.auth-retry {
+  margin-top: 20px;
+}
+
 .auth-back {
   justify-content: center;
   width: 100%;

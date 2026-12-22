@@ -142,10 +142,10 @@ export class ApiError extends Error {
   }
 }
 
-let unauthorizedHandler: (() => void) | null = null
+let unauthorizedHandler: ((token: string) => void) | null = null
 
-/** Called when an authenticated request is rejected because the session is no longer valid. */
-export function setUnauthorizedHandler(handler: (() => void) | null) {
+/** Called with the token used when a request is rejected because its session is no longer valid. */
+export function setUnauthorizedHandler(handler: ((token: string) => void) | null) {
   unauthorizedHandler = handler
 }
 
@@ -166,7 +166,7 @@ function errorMessage(body: ErrorBody, fallback: string) {
 
 async function failure(response: Response, fallback: string, token: string | null | undefined) {
   const body = await response.json().catch(() => null) as ErrorBody
-  if (response.status === 401 && token) unauthorizedHandler?.()
+  if (response.status === 401 && token) unauthorizedHandler?.(token)
   return new ApiError(errorMessage(body, fallback), response.status)
 }
 
@@ -202,11 +202,15 @@ export const api = {
     request<{ access_token: string; user: User }>('/auth/register', { method: 'POST', body: data }),
   login: (email: string, password: string) =>
     request<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } }),
+  forgotPassword: (email: string) =>
+    request<{ detail: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<void>('/auth/reset-password', { method: 'POST', body: { token, new_password: newPassword } }),
   me: (token: string) => request<User>('/auth/me', { token }),
   updateProfile: (token: string, data: { full_name: string; phone: string }) =>
     request<User>('/auth/me', { method: 'PUT', token, body: data }),
   changePassword: (token: string, data: { current_password: string; new_password: string }) =>
-    request<void>('/auth/me/password', { method: 'POST', token, body: data }),
+    request<{ access_token: string; user: User }>('/auth/me/password', { method: 'POST', token, body: data }),
   uploadAvatar: (token: string, file: File) => uploadFile<User>('PUT', '/auth/me/avatar', token, file),
   removeAvatar: (token: string) => request<User>('/auth/me/avatar', { method: 'DELETE', token }),
   listings: (filters: URLSearchParams = new URLSearchParams()) =>

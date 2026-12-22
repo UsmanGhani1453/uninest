@@ -26,10 +26,10 @@ def burn_password_check(password: str) -> None:
     password_hash.verify(password, _dummy_hash)
 
 
-def create_access_token(subject: str) -> str:
+def create_access_token(subject: str, version: int) -> str:
     expires = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return jwt.encode(
-        {"sub": subject, "exp": expires},
+        {"sub": subject, "ver": version, "exp": expires},
         settings.JWT_SECRET,
         algorithm=settings.JWT_ALGORITHM,
     )

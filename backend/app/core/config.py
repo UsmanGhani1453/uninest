@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,12 +15,25 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     BOOKING_COMMISSION_RATE: float = 0.20
     UPLOAD_DIR: str = "uploads"
+    # Where links in emails point; blank means the first of FRONTEND_ORIGINS.
+    FRONTEND_URL: str = ""
+    # The defaults deliver to Mailpit, the local test inbox from docker-compose.yml.
+    SMTP_HOST: str = "127.0.0.1"
+    SMTP_PORT: int = 1025
+    SMTP_SECURITY: Literal["none", "starttls", "ssl"] = "none"
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    EMAIL_FROM: str = "UniNest <no-reply@uninest.example>"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
     def frontend_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.FRONTEND_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def frontend_url(self) -> str:
+        return (self.FRONTEND_URL.strip() or self.frontend_origins_list[0]).rstrip("/")
 
 
 settings = Settings()

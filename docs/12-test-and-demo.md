@@ -65,6 +65,10 @@ Don't run it against a production database: the listings are fictional.
 
 Booking approval assigns the first available seat for the requested dates. Pending requests do not reserve seats, and approval does not collect money online or guarantee a tenancy.
 
+## Try a password reset
+
+On the sign-in page, choose **Forgot your password?** and enter a registered email. Open the email in Mailpit at http://localhost:8025 and follow its link. Links point at the first address in `FRONTEND_ORIGINS` unless `FRONTEND_URL` is set, so set `FRONTEND_URL` when testing through a tunnel.
+
 ## Automated checks
 
 From the repository root:

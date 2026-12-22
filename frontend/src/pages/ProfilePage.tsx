@@ -8,7 +8,7 @@ import { prepareAvatar } from '../avatar-image'
 import { Avatar } from '../components/Avatar'
 import { messageOf } from '../format'
 
-type ProfileProps = { session: Session; onUserChange: (user: User) => void }
+type ProfileProps = { session: Session; onUserChange: (user: User, token?: string) => void }
 
 const roleNames: Record<User['role'], string> = { student: 'Student', owner: 'Property owner', admin: 'Admin' }
 
@@ -44,7 +44,7 @@ export function ProfilePage({ session, onUserChange }: ProfileProps) {
         <div className="profile-panels">
           <PicturePanel session={session} onUserChange={onUserChange} />
           <DetailsPanel session={session} onUserChange={onUserChange} />
-          <PasswordPanel session={session} />
+          <PasswordPanel session={session} onUserChange={onUserChange} />
         </div>
       )}
     </section>
@@ -144,8 +144,8 @@ function DetailsPanel({ session: { token, user }, onUserChange }: ProfileProps) 
   )
 }
 
-function PasswordPanel({ session: { token, user } }: { session: Session }) {
-  const { showError, showNotice, clearError } = useApp()
+function PasswordPanel({ session: { token, user }, onUserChange }: ProfileProps) {
+  const { showError, showNotice, clearError, goTo } = useApp()
   const [mismatch, setMismatch] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -162,9 +162,10 @@ function PasswordPanel({ session: { token, user } }: { session: Session }) {
     }
     setSaving(true)
     try {
-      await api.changePassword(token, { current_password: String(data.get('current_password')), new_password: newPassword })
+      const changed = await api.changePassword(token, { current_password: String(data.get('current_password')), new_password: newPassword })
+      onUserChange(changed.user, changed.access_token)
       form.reset()
-      showNotice('Your password is changed.')
+      showNotice('Your password is changed. Other devices are signed out.')
     } catch (error) {
       showError(messageOf(error, 'Unable to change your password.'))
     } finally {
@@ -185,7 +186,7 @@ function PasswordPanel({ session: { token, user } }: { session: Session }) {
           <input name="repeat_password" type="password" autoComplete="new-password" maxLength={128} required aria-invalid={mismatch} aria-describedby={mismatch ? 'password-mismatch' : undefined} />
           {mismatch && <span id="password-mismatch" className="profile-field-error" role="alert">The new passwords don’t match.</span>}
         </label>
-        <div className="form-actions"><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Change password'}</button></div>
+        <div className="form-actions"><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Change password'}</button><button type="button" className="text-button" onClick={() => goTo('forgot')}>Forgot your current password?</button></div>
       </form>
     </div>
   )

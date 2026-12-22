@@ -67,6 +67,7 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (session: Session) => voi
             </label>
           )}
           <label>Password<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} maxLength={128} placeholder="At least 8 characters" required /></label>
+          {mode === 'login' && <button type="button" className="text-button auth-forgot" onClick={() => goTo('forgot')}>Forgot your password?</button>}
           <button className="button button-primary button-wide button-large" disabled={loading}>{mode === 'login' ? 'Sign in' : 'Create account'}</button>
         </form>
         <button className="back-link auth-back" onClick={() => goTo('browse')}>Browse without signing in</button>

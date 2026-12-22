@@ -36,4 +36,5 @@ Open:
 - Booking requests, decisions, and cancellations create persistent in-app notifications for the relevant student, owner, and admins. Users can review their latest notifications and mark them read.
 - Booking commission is snapshotted at 20% of one month's seat rent; no real payment is processed.
 - OTP, production email, real payments, map/geospatial search, and full moderation workflows are not implemented yet.
+- Password reset emails go to Mailpit by default. For real delivery, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` and `FRONTEND_URL` in `.env`.
 - Before deployment, use a strong random `JWT_SECRET`, restrict CORS, add rate limits and email verification, and configure real payment/email providers.

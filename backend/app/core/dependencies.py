@@ -26,7 +26,8 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     except (jwt.PyJWTError, ValueError):
         raise credentials_error
     user = await User.get(user_id)
-    if not user or not user.is_active:
+    # Tokens issued before "ver" existed count as version 0.
+    if not user or not user.is_active or payload.get("ver", 0) != user.token_version:
         raise credentials_error
     return user
 

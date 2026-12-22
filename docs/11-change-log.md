@@ -11,13 +11,20 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Password reset by email — 2026-12-22
+
+- "Forgot your password?" on the sign-in and profile pages emails a link to choose a new password. A link works once, for one hour; at most one email a minute and five an hour go to an account.
+- The page and API answer the same way whether or not an account uses the email. Only a hash of each link's token is stored.
+- Changing or resetting a password now ends every existing sign-in to the account; the device that changed it on the profile page stays signed in. Sign-ins from before this release keep working.
+- Email settings: `SMTP_*`, `EMAIL_FROM` and `FRONTEND_URL` in `backend/.env.example`. The defaults deliver to Mailpit.
+- API: `POST /auth/forgot-password` and `POST /auth/reset-password`; `POST /auth/me/password` now returns a new token.
+
 ## Profile page and pictures — 2026-12-22
 
 - Everyone signed in has a profile page at `/profile`, opened from their name in the header: change name and phone number, change password, and add, change or remove a profile picture. Email and role can't be changed there.
 - Pictures are cropped to a centred square and shrunk to 512 px in the browser, which also drops location data saved by phones. Owners see the student's picture with booking requests; students see the owner's once their booking is approved. Public reviews don't show pictures.
 - API: `PUT /auth/me`, `POST /auth/me/password`, `PUT` and `DELETE /auth/me/avatar`. A replaced or removed picture's file is deleted unless a listing or another profile uses it.
 - Success and error messages on every page now stay in view below the header while scrolling.
-- Changing a password doesn't sign out other devices; their sessions still end within the normal token lifetime.
 
 ## Photo gallery, owner contact, phone numbers and listing news — 2026-12-22
 

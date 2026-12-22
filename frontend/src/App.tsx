@@ -12,6 +12,7 @@ import { AuthPage } from './pages/AuthPage'
 import { BrowsePage } from './pages/BrowsePage'
 import { ListingDetailPage } from './pages/ListingDetailPage'
 import { OwnerDashboard } from './pages/OwnerDashboard'
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
 import { ProfilePage } from './pages/ProfilePage'
 import { StudentBookingsPage } from './pages/StudentBookingsPage'
 import { guardRoute, homePage, useRoute } from './routes'
@@ -83,11 +84,12 @@ function App() {
     setWelcomeUser(nextSession.user)
   }, [goTo])
 
-  const updateUser = useCallback((user: User) => {
+  /** Saves changed account details, with a new token if the change replaced it. */
+  const updateUser = useCallback((user: User, token?: string) => {
     const current = sessionRef.current
     // The answer may arrive after signing out, or for a different account.
     if (current?.user.id !== user.id) return
-    const nextSession = { ...current, user }
+    const nextSession = { token: token ?? current.token, user }
     localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession))
     setSession(nextSession)
   }, [])
@@ -101,10 +103,25 @@ function App() {
     goTo('browse')
   }, [goTo])
 
+  const finishPasswordReset = useCallback(() => {
+    // The reset ended every sign-in to that account, which may include this one.
+    if (sessionRef.current) signOut()
+    goTo('auth')
+    setNotice('Your new password is saved. Sign in to continue.')
+  }, [goTo, signOut])
+
   useEffect(() => {
     if (!session) return
     // An expired or revoked token ends the session instead of failing every request.
-    setUnauthorizedHandler(() => {
+    setUnauthorizedHandler((token) => {
+      // An answer to a request sent just before the password change gave us a new token.
+      if (token !== sessionRef.current?.token) return
+      // The password was changed in another tab, which saved the new token for us to pick up.
+      const saved = readSession()
+      if (saved && saved.token !== token && saved.user.id === sessionRef.current.user.id) {
+        setSession(saved)
+        return
+      }
       signOut()
       setError('Your session has expired. Please sign in again.')
     })
@@ -153,6 +170,8 @@ function App() {
             <OwnerDashboard session={session} draft={listingDraft} onDraftChange={setListingDraft} />
           )}
           {page === 'student' && session?.user.role === 'student' && <StudentBookingsPage session={session} />}
+          {page === 'forgot' && <ForgotPasswordPage />}
+          {page === 'reset' && <ResetPasswordPage onReset={finishPasswordReset} />}
           {page === 'profile' && session && <ProfilePage key={session.user.id} session={session} onUserChange={updateUser} />}
           {page === 'admin' && session?.user.role === 'admin' && <AdminPage session={session} />}
         </main>

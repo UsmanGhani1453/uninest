@@ -1,10 +1,13 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
+import jwt
 from beanie import PydanticObjectId
 from fastapi.testclient import TestClient
+from pymongo import MongoClient
 
 from app.core.config import settings
+from app.core.security import create_access_token
 from app.core.dependencies import get_current_user, get_optional_user
 from app.main import app
 from app.models.user import User
@@ -915,8 +918,6 @@ def test_duplicate_signup_race_returns_conflict(monkeypatch):
 
 
 def test_docs_token_endpoint_accepts_form_login():
-    import jwt
-
     with TestClient(app) as client:
         email = f"swagger.{uuid4()}@example.com"
         client.post(
@@ -931,7 +932,7 @@ def test_docs_token_endpoint_accepts_form_login():
         assert response.status_code == 200, response.text
         token = response.json()["access_token"]
         assert response.json()["token_type"] == "bearer"
-        assert set(jwt.decode(token, options={"verify_signature": False})) == {"sub", "exp"}
+        assert set(jwt.decode(token, options={"verify_signature": False})) == {"sub", "ver", "exp"}
 
         me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
         assert me.status_code == 200 and me.json()["email"] == email
@@ -1268,16 +1269,21 @@ def test_password_change_needs_the_current_password():
                 "/api/v1/auth/me/password",
                 json={"current_password": current, "new_password": new},
                 headers=headers,
-            ).status_code
+            )
 
         def login(password):
             return client.post("/api/v1/auth/login", json={"email": email, "password": password}).status_code
 
-        assert change("WrongPass123!", "BrandNewPass1!") == 400
-        assert change("SecurePass123!", "SecurePass123!") == 400
-        assert change("SecurePass123!", "short") == 422
+        assert change("WrongPass123!", "BrandNewPass1!").status_code == 400
+        assert change("SecurePass123!", "SecurePass123!").status_code == 400
+        assert change("SecurePass123!", "short").status_code == 422
         assert login("SecurePass123!") == 200
-        assert change("SecurePass123!", "BrandNewPass1!") == 204
+        changed = change("SecurePass123!", "BrandNewPass1!")
+        assert changed.status_code == 200, changed.text
+        # Every earlier sign-in ends; the device that made the change gets a new one.
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+        fresh = {"Authorization": f"Bearer {changed.json()['access_token']}"}
+        assert client.get("/api/v1/auth/me", headers=fresh).status_code == 200
         assert (login("SecurePass123!"), login("BrandNewPass1!")) == (401, 200)
 
 
@@ -1343,3 +1349,107 @@ def test_booking_contacts_include_profile_pictures(monkeypatch, tmp_path):
         mine = client.get("/api/v1/bookings/mine", headers=student).json()[0]
         assert mine["owner_avatar_url"] == owner_avatar
         assert "student_avatar_url" not in mine
+
+
+def _catch_emails(monkeypatch) -> list:
+    sent = []
+    monkeypatch.setattr("app.services.email._deliver", sent.append)
+    return sent
+
+
+def _reset_token(message) -> str:
+    text = message.get_body(("plain",)).get_content()
+    assert f"{settings.frontend_url}/reset-password#token=" in text
+    return text.split("#token=")[1].split()[0]
+
+
+def _raw_collection(name: str):
+    return MongoClient(settings.MONGODB_URL)[settings.DATABASE_NAME][name]
+
+
+def test_password_reset_by_email(monkeypatch):
+    sent = _catch_emails(monkeypatch)
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {_register(client, 'student', 'Forgetful Person')}"}
+        email = client.get("/api/v1/auth/me", headers=headers).json()["email"]
+
+        def login(password):
+            return client.post("/api/v1/auth/login", json={"email": email, "password": password}).status_code
+
+        def reset(token, password="BrandNewPass1!"):
+            return client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": password})
+
+        unknown = client.post("/api/v1/auth/forgot-password", json={"email": "nobody@example.com"})
+        assert unknown.status_code == 202 and sent == []
+        known = client.post("/api/v1/auth/forgot-password", json={"email": email.upper()})
+        assert (known.status_code, known.json()) == (202, unknown.json())
+        assert [message["To"] for message in sent] == [email]
+        token = _reset_token(sent[0])
+        # The database holds only a hash, so reading it doesn't give anyone a working link.
+        assert token not in str(_raw_collection("password_resets").find_one())
+
+        assert reset("made-up-token").status_code == 400
+        assert reset(token, "short").status_code == 422  # and the link still works afterwards
+        assert login("SecurePass123!") == 200
+        assert reset(token).status_code == 204
+        assert (login("SecurePass123!"), login("BrandNewPass1!")) == (401, 200)
+        assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+        assert reset(token, "AnotherPass1!").status_code == 400
+        assert login("BrandNewPass1!") == 200
+
+
+def test_password_reset_links_are_limited_and_expire(monkeypatch):
+    sent = _catch_emails(monkeypatch)
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {_register(client, 'owner', 'Impatient Person')}"}
+        email = client.get("/api/v1/auth/me", headers=headers).json()["email"]
+        links = _raw_collection("password_resets")
+
+        def ask():
+            assert client.post("/api/v1/auth/forgot-password", json={"email": email}).status_code == 202
+
+        def age(minutes):
+            links.update_many({}, {"$set": {"created_at": datetime.now(timezone.utc) - timedelta(minutes=minutes)}})
+
+        def reset(token):
+            return client.post(
+                "/api/v1/auth/reset-password", json={"token": token, "new_password": "BrandNewPass1!"}
+            ).status_code
+
+        for expected in (1, 1):  # asking twice within a minute sends one email
+            ask()
+            assert len(sent) == expected
+        for expected in (2, 3, 4, 5, 5):  # and no more than five an hour
+            age(5)
+            ask()
+            assert len(sent) == expected
+        age(61)
+        assert reset(_reset_token(sent[-1])) == 400
+        age(59)
+        assert reset(_reset_token(sent[0])) == 204  # an earlier email's link works too
+        assert reset(_reset_token(sent[1])) == 400  # but using one cancels the rest
+
+        def refuse(_message):
+            raise ConnectionRefusedError
+
+        monkeypatch.setattr("app.services.email._deliver", refuse)
+        ask()
+        assert links.count_documents({}) == 0
+
+        disabled = _raw_collection("users").update_one({"email": email}, {"$set": {"is_active": False}})
+        assert disabled.modified_count == 1
+        sent = _catch_emails(monkeypatch)
+        ask()
+        assert sent == []
+
+
+def test_tokens_from_before_password_versions_still_work():
+    with TestClient(app) as client:
+        token = _register(client, "student", "Existing Person")
+        claims = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        assert claims.pop("ver") == 0
+        old_token = jwt.encode(claims, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+        _raw_collection("users").update_many({}, {"$unset": {"token_version": ""}})
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {old_token}"}).status_code == 200
+        ahead = create_access_token(claims["sub"], 1)
+        assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {ahead}"}).status_code == 401

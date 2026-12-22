@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin' | 'profile'
+export type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin' | 'profile' | 'forgot' | 'reset'
 export type Route = { page: Page; listingId?: string }
 type Role = 'student' | 'owner' | 'admin'
 
@@ -11,6 +11,9 @@ const pagePaths: Record<Exclude<Page, 'detail'>, string> = {
   owner: '/owner',
   admin: '/admin',
   profile: '/profile',
+  forgot: '/forgot-password',
+  // Emails link here, so the backend knows this path too.
+  reset: '/reset-password',
 }
 
 export function parseRoute(pathname: string): Route {
