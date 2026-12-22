@@ -120,7 +120,7 @@ export function OwnerDashboard({ session, draft, onDraftChange }: OwnerDashboard
             <div className="panel-heading"><h2>Booking requests <span className="count-badge">{bookings.length}</span></h2></div>
             {bookings.length === 0
               ? <p className="muted empty-inline">Student booking requests will appear here.</p>
-              : <div className="manage-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} ownerView />)}</div>}
+              : <div className="manage-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} onReload={reload} ownerView />)}</div>}
           </section>
         </div>
       </div>

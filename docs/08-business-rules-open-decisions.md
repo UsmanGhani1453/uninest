@@ -33,7 +33,9 @@ Still to decide after the MVP:
 - Students are emailed when a request is approved (with the owner's contact details), declined or closed, and when the owner or an admin cancels their booking.
 
 ### 3. Payment and settlement
-- Will UniNest collect money, facilitate payment, or track direct payments to owners?
+**Current rule:** Students pay owners directly, and owners record what they received. UniNest collects nothing. For the admin's estimate, a booking's commission counts once one month's rent has been received; this isn't a final answer to the commission questions above.
+Before adding a payment gateway:
+- Will UniNest collect money, or have the provider split it with owners?
 - Which provider supports the intended business and settlement model in Pakistan?
 - Who handles refunds and chargebacks?
 - Are deposits or recurring rent payments in scope?

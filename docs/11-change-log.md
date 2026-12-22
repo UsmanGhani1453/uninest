@@ -11,6 +11,14 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Payment tracking — 2026-12-23
+
+- Students still pay owners directly; no money goes through UniNest. Owners can now record the deposits and rent they receive for an approved booking.
+- The student sees each record, gets a notification in the app, and can say that one is wrong. The owner and admins are then told.
+- Owners can remove a mistaken record. It stays visible, marked as removed, but isn't counted.
+- The admin page shows total rent and deposits received, questioned payments, and the commission estimate. A booking's commission counts once at least one month's rent has been received.
+- The totals rely on what owners record, so a payment an owner leaves out is missing from them.
+
 ## Suspend an account — 2026-12-23
 
 - Admins can suspend a student or owner, from a report or from the new Accounts section, and restore them later. A reason is needed; only admins see it.

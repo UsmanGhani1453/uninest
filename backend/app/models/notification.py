@@ -17,6 +17,9 @@ class Notification(Document):
         "listing_approved",
         "listing_rejected",
         "conversation_reported",
+        "payment_recorded",
+        "payment_removed",
+        "payment_questioned",
     ]
     title: str
     message: str

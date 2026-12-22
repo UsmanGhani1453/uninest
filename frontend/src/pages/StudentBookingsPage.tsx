@@ -42,7 +42,7 @@ export function StudentBookingsPage({ session }: { session: Session }) {
       </div>
       {bookings.length === 0
         ? <div className="empty-state panel-empty"><div className="empty-icon"><Icon name="home" size={24} /></div><h3>No booking requests yet</h3><p>Browse verified places around Lahore and request a seat.</p><button className="button button-primary" onClick={() => goTo('browse')}>Find a place</button></div>
-        : <div className="booking-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} onReviewed={reload} />)}</div>}
+        : <div className="booking-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} onReload={reload} />)}</div>}
     </section>
   )
 }

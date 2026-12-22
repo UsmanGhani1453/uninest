@@ -111,6 +111,14 @@ This is a conceptual starting point, not a finalized schema. Final entities depe
 - status (open or handled) / handled_by / handled_at
 - created_at
 
+### payments (recorded by owners; UniNest doesn't handle the money)
+- id
+- booking_id
+- kind (deposit or rent) / amount / paid_on / method
+- question (why the student says it's wrong)
+- is_removed
+- created_at
+
 ### commission_records (if commission is managed in-app)
 - id
 - booking_id

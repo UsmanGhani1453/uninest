@@ -8,7 +8,7 @@ import { AccountsPanel } from '../components/AccountsPanel'
 import { BookingCard } from '../components/BookingCard'
 import { Icon } from '../components/Icon'
 import { ReportsPanel } from '../components/ReportsPanel'
-import { messageOf, money } from '../format'
+import { countedTotal, messageOf, money } from '../format'
 import { useReload } from '../use-reload'
 
 export function AdminPage({ session }: { session: Session }) {
@@ -67,6 +67,9 @@ export function AdminPage({ session }: { session: Session }) {
     }
   }
 
+  const total = (amount: (booking: Booking) => number) => money(bookings.reduce((sum, booking) => sum + amount(booking), 0))
+  const questioned = bookings.flatMap((booking) => booking.payments).filter((payment) => payment.question && !payment.is_removed).length
+
   return (
     <section className="content-section dashboard-section">
       <div className="dashboard-header">
@@ -105,9 +108,18 @@ export function AdminPage({ session }: { session: Session }) {
       <section className="panel admin-bookings-panel">
         <div className="panel-heading"><h2>All bookings <span className="count-badge">{bookings.length}</span></h2></div>
         <p className="muted">Admins can cancel bookings at any time. Cancelling an approved booking releases its seat for the requested dates; no payment or refund is processed.</p>
+        {bookings.some((booking) => booking.payments.length > 0) && <>
+          <dl className="booking-meta payment-totals">
+            <div><dt>Rent received by owners</dt><dd>{total((booking) => countedTotal(booking, 'rent'))}</dd></div>
+            <div><dt>Deposits received by owners</dt><dd>{total((booking) => countedTotal(booking, 'deposit'))}</dd></div>
+            <div><dt>Commission estimate</dt><dd>{total((booking) => booking.commission_is_due ? booking.commission_amount_snapshot ?? 0 : 0)}</dd></div>
+            <div><dt>Questioned payments</dt><dd>{questioned}</dd></div>
+          </dl>
+          <p className="muted payment-totals-note">Recorded by owners. Commission counts once a month’s rent has been received; questioned and removed payments aren’t counted.</p>
+        </>}
         {bookings.length === 0
           ? <p className="muted empty-inline">There are no bookings to manage.</p>
-          : <div className="manage-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} ownerView />)}</div>}
+          : <div className="manage-list">{bookings.map((booking) => <BookingCard key={booking.id} booking={booking} onChange={(status) => void updateBookingStatus(booking, status)} onReload={reload} ownerView />)}</div>}
       </section>
     </section>
   )

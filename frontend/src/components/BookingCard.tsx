@@ -3,14 +3,15 @@ import type { Booking } from '../api/client'
 import { useApp } from '../app-context'
 import { dateAndTime, localDateString, money } from '../format'
 import { Avatar } from './Avatar'
+import { BookingPayments } from './BookingPayments'
 import { Icon } from './Icon'
 import { ReviewForm } from './Reviews'
 
-export function BookingCard({ booking, onChange, onReviewed, ownerView = false }: {
+export function BookingCard({ booking, onChange, onReload, ownerView = false }: {
   booking: Booking
   onChange: (status: 'approved' | 'rejected' | 'cancelled') => void
-  /** Called after the student posts a review of this stay. */
-  onReviewed?: () => void
+  /** Called after a review or payment changes, to load the bookings again. */
+  onReload: () => void
   ownerView?: boolean
 }) {
   const { session, openMessages } = useApp()
@@ -57,10 +58,11 @@ export function BookingCard({ booking, onChange, onReviewed, ownerView = false }
           })}
         ><Icon name="message" size={16} /> {ownerView ? 'Message the student' : 'Message the owner'}</button>
       )}
+      {session && <BookingPayments booking={booking} session={session} onReload={onReload} />}
       <p className="booking-estimate">
         {ownerView && booking.commission_amount_snapshot !== undefined && booking.commission_rate_snapshot !== undefined
-          && `Commission estimate: ${money(booking.commission_amount_snapshot)} (${Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent). `}
-        No online payment is collected.
+          && `Commission estimate: ${money(booking.commission_amount_snapshot)} (${Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent)${booking.commission_is_due ? ', counted because a month’s rent was received' : ''}. `}
+        UniNest doesn’t collect payments.
       </p>
       {booking.status === 'pending' && booking.expires_at && (
         <p className="booking-deadline"><Icon name="clock" size={16} /> {ownerView
@@ -78,7 +80,7 @@ export function BookingCard({ booking, onChange, onReviewed, ownerView = false }
       {!ownerView && booking.status === 'approved' && booking.move_in_date <= localDateString() && <p className="muted">After move-in, contact the property owner or UniNest admin to cancel.</p>}
       {canReview && booking.has_review && <p className="review-done"><Icon name="check" size={16} /> You reviewed this stay. Thank you!</p>}
       {canReview && !booking.has_review && session && (reviewing
-        ? <ReviewForm booking={booking} token={session.token} onCancel={() => setReviewing(false)} onDone={() => { setReviewing(false); onReviewed?.() }} />
+        ? <ReviewForm booking={booking} token={session.token} onCancel={() => setReviewing(false)} onDone={() => { setReviewing(false); onReload() }} />
         : <div className="booking-actions"><button className="button button-secondary button-small" onClick={() => setReviewing(true)}><Icon name="star" size={16} /> Leave a review</button></div>)}
     </article>
   )

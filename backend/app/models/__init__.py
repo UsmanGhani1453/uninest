@@ -10,13 +10,14 @@ from app.models.attempt_count import AttemptCount
 from app.models.saved_place import SavedPlace
 from app.models.conversation import Conversation, Message
 from app.models.safety import Block, Report
+from app.models.payment import Payment
 
 DOCUMENT_MODELS = [
     User, Listing, Booking, Review, Notification, PasswordReset, EmailConfirmation, StoredImage, AttemptCount,
-    SavedPlace, Conversation, Message, Block, Report,
+    SavedPlace, Conversation, Message, Block, Report, Payment,
 ]
 
 __all__ = [
     "User", "Listing", "Booking", "Review", "Notification", "PasswordReset", "EmailConfirmation",
-    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "Block", "Report", "DOCUMENT_MODELS",
+    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "Block", "Report", "Payment", "DOCUMENT_MODELS",
 ]

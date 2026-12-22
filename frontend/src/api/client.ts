@@ -80,6 +80,21 @@ export type NearbyKind = 'university' | 'metro' | 'park' | 'hospital' | 'shoppin
 /** A nearby place from OpenStreetMap; `name` is null when it has no English name. */
 export type NearbyPlace = { name: string | null; m: number }
 
+export type PaymentKind = 'deposit' | 'rent'
+export type PaymentMethod = 'cash' | 'bank' | 'jazzcash' | 'easypaisa' | 'other'
+
+/** Money an owner recorded as received directly from the student. */
+export type Payment = {
+  id: string
+  kind: PaymentKind
+  amount: number
+  paid_on: string
+  method: PaymentMethod
+  /** Why the student says this record is wrong. */
+  question: string | null
+  is_removed: boolean
+}
+
 export type Booking = {
   id: string
   listing_id: string
@@ -102,9 +117,12 @@ export type Booking = {
   expires_at: string | null
   listing_title: string | null
   has_review?: boolean
+  payments: Payment[]
   // Only sent to the listing owner and admins.
   commission_rate_snapshot?: number
   commission_amount_snapshot?: number
+  /** At least one month's rent has been received. */
+  commission_is_due?: boolean
   student_name?: string
   student_email?: string
   student_phone?: string | null
@@ -118,7 +136,7 @@ export type Booking = {
 
 export type Notification = {
   id: string
-  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected' | 'conversation_reported'
+  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected' | 'conversation_reported' | 'payment_recorded' | 'payment_removed' | 'payment_questioned'
   title: string
   message: string
   booking_id: string | null
@@ -321,6 +339,14 @@ export const api = {
   ownerBookings: (token: string) => request<Booking[]>('/bookings/owner', { token }),
   updateBooking: (token: string, id: string, status: 'approved' | 'rejected' | 'cancelled') =>
     request<Booking>(`/bookings/${encodeURIComponent(id)}/status`, { method: 'PATCH', token, body: { status } }),
+  recordPayment: (token: string, bookingId: string, payment: Pick<Payment, 'kind' | 'amount' | 'paid_on' | 'method'>) =>
+    request<Payment>(`/bookings/${encodeURIComponent(bookingId)}/payments`, { method: 'POST', token, body: payment }),
+  removePayment: (token: string, bookingId: string, id: string) =>
+    request<void>(`/bookings/${encodeURIComponent(bookingId)}/payments/${encodeURIComponent(id)}`, { method: 'DELETE', token }),
+  questionPayment: (token: string, bookingId: string, id: string, reason: string) =>
+    request<void>(`/bookings/${encodeURIComponent(bookingId)}/payments/${encodeURIComponent(id)}/question`, { method: 'PUT', token, body: { reason } }),
+  withdrawPaymentQuestion: (token: string, bookingId: string, id: string) =>
+    request<void>(`/bookings/${encodeURIComponent(bookingId)}/payments/${encodeURIComponent(id)}/question`, { method: 'DELETE', token }),
   notifications: (token: string) =>
     request<{ items: Notification[]; unread_count: number; unread_messages: number }>('/notifications', { token }),
   markNotificationRead: (token: string, id: string) =>

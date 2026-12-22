@@ -11,6 +11,7 @@ from app.core.dependencies import get_current_user, require_roles
 from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
 from app.models.notification import Notification
+from app.models.payment import Payment
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
@@ -19,6 +20,7 @@ from app.services.after_reply import do_after_reply
 from app.services.blocks import is_blocked_between
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
 from app.services.email_confirmation import require_confirmed_email
+from app.services.payments import commission_is_due, payment_dict, payments_by_booking
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -107,6 +109,7 @@ def booking_dict(
     has_review: bool = False,
     owner: User | None = None,
     include_commission: bool = False,
+    payments: Iterable[Payment] = (),
 ) -> dict:
     """Serialize a booking.
 
@@ -129,10 +132,12 @@ def booking_dict(
         "expires_at": request_expires_at(item) if item.status == "pending" else None,
         "listing_title": listing.title if listing else None,
         "has_review": has_review,
+        "payments": [payment_dict(payment) for payment in payments],
     }
     if include_commission:
         data["commission_rate_snapshot"] = item.commission_rate_snapshot
         data["commission_amount_snapshot"] = item.commission_amount_snapshot
+        data["commission_is_due"] = commission_is_due(item, payments)
     if student is not None:
         data["student_name"] = student.full_name
         data["student_email"] = student.email
@@ -166,6 +171,7 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
         review.booking_id
         for review in await Review.find({"booking_id": {"$in": [str(item.id) for item in items]}}).to_list()
     }
+    payments = await payments_by_booking(str(item.id) for item in items)
     return [
         booking_dict(
             item,
@@ -174,6 +180,7 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
             has_review=str(item.id) in reviewed,
             owner=owners.get(item.owner_id),
             include_commission=include_student,
+            payments=payments.get(str(item.id), []),
         )
         for item in items
     ]

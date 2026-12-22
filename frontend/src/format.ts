@@ -1,4 +1,4 @@
-import type { ReportReason } from './api/client'
+import type { Booking, PaymentKind, PaymentMethod, ReportReason } from './api/client'
 
 export function money(value: number) {
   return new Intl.NumberFormat('en-PK', {
@@ -14,6 +14,26 @@ export const reportReasons: Record<ReportReason, string> = {
   abusive: 'Rude, threatening or unwanted messages',
   spam: 'Spam or advertising',
   other: 'Something else',
+}
+
+export const paymentMethods: Record<PaymentMethod, string> = {
+  cash: 'Cash',
+  bank: 'Bank transfer',
+  jazzcash: 'JazzCash',
+  easypaisa: 'Easypaisa',
+  other: 'Another way',
+}
+
+/** What was paid for a booking, without records that were removed or that the student questions. */
+export function countedTotal(booking: Booking, kind: PaymentKind) {
+  return booking.payments
+    .filter((payment) => payment.kind === kind && !payment.is_removed && !payment.question)
+    .reduce((total, payment) => total + payment.amount, 0)
+}
+
+/** "23 December 2026" for a plain date such as "2026-12-23". */
+export function longDate(value: string) {
+  return new Date(`${value}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 export function splitList(value: string) {
