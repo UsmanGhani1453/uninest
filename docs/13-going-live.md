@@ -91,21 +91,19 @@ Don't run `scripts.seed_demo` on the live database: its listings are fictional.
 
 ## Backups
 
-The free database has **no automatic backups**. Save a copy regularly, for example weekly and before big changes:
+The free database has **no automatic backups**. Save a copy regularly, for example weekly and before big changes: double-click **Back up UniNest** in `C:\uninest`.
 
-```powershell
-$env:MONGODB_URL = Read-Host "Atlas connection string"
-.\venv\Scripts\python.exe -m scripts.backup save
-Remove-Item Env:MONGODB_URL
-```
+The first time, it asks for the Atlas connection string and the database password. After a backup that worked, it remembers them, encrypted so that only your Windows account on this computer can read them. If you change the password later, it offers to ask again.
 
 The file goes in `backend\backups`, which Git ignores. It holds people's names, emails and phone numbers, so keep it private.
 
-To put a copy back, set `MONGODB_URL` the same way and set `DATABASE_NAME` to a new, empty database:
+To put a copy back, run this from `C:\uninest\backend`. It uses a new, empty database:
 
 ```powershell
+$env:MONGODB_URL = Read-Host "Atlas connection string"
 $env:DATABASE_NAME = "uninest_restored"
 .\venv\Scripts\python.exe -m scripts.backup restore backups\<file>.zip
+Remove-Item Env:MONGODB_URL, Env:DATABASE_NAME
 ```
 
 It refuses to write into a database that already has records. To use the restored copy, change `DATABASE_NAME` on Vercel and redeploy.

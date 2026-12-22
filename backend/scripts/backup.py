@@ -18,6 +18,7 @@ from bson.codec_options import CodecOptions
 from bson.raw_bson import RawBSONDocument
 from pymongo import MongoClient
 from pymongo.database import Database
+from pymongo.errors import PyMongoError
 
 from app.core.config import settings
 
@@ -90,13 +91,19 @@ def main() -> None:
     actions.add_parser("restore", help="load a file into an empty database").add_argument("file", type=Path)
     arguments = parser.parse_args()
 
-    client = MongoClient(settings.MONGODB_URL, serverSelectionTimeoutMS=10000)
+    try:
+        client = MongoClient(settings.MONGODB_URL, serverSelectionTimeoutMS=10000)
+    except PyMongoError as error:
+        raise SystemExit(f"That connection string doesn't work: {str(error)[:200]}") from None
     try:
         database = client[settings.DATABASE_NAME]
         client.admin.command("ping")
         host = client.address[0] if client.address else "the cluster"
         if arguments.action == "save":
             path, counts = save(database)
+            if not any(counts.values()):
+                path.unlink()
+                raise SystemExit(f"'{database.name}' on {host} has no records, so nothing was saved. Is it the right one?")
             print(f"Saved '{database.name}' from {host} to {path}")
         else:
             if not arguments.file.is_file():
@@ -108,6 +115,8 @@ def main() -> None:
                 raise SystemExit(str(error)) from None
         for name, count in counts.items():
             print(f"  {name}: {count}")
+    except PyMongoError as error:
+        raise SystemExit(f"The database didn't answer as expected: {str(error)[:200]}") from None
     finally:
         client.close()
 

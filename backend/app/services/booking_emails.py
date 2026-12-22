@@ -1,4 +1,4 @@
-"""Emails about bookings: to owners about requests waiting for them, and to students about the outcome."""
+"""Emails between owners and students: booking requests, their outcome, and new messages."""
 
 import logging
 from datetime import datetime, timedelta, timezone
@@ -8,9 +8,11 @@ from beanie import PydanticObjectId
 
 from app.core.config import settings
 from app.models.booking import Booking
+from app.models.conversation import Conversation, Message
 from app.models.listing import Listing
 from app.models.user import User
 from app.services.email import send_email
+from app.services.ratings import reviewer_name
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -142,3 +144,24 @@ async def email_student_update(booking: Booking) -> None:
             )
     except Exception:
         logger.exception("Could not email the student about booking %s", booking.id)
+
+
+async def email_new_message(conversation: Conversation, message: Message) -> None:
+    """Tell the other person about a new message. The message itself is already saved, so this never raises."""
+    try:
+        to_owner = message.sender_id == conversation.student_id
+        recipient = await User.get(PydanticObjectId(conversation.owner_id if to_owner else conversation.student_id))
+        if not recipient or not recipient.is_active:
+            return
+        sender = await User.get(PydanticObjectId(message.sender_id))
+        name = _one_line(reviewer_name(sender.full_name if sender else None))
+        place = _one_line(conversation.listing_title)
+        await _send(
+            recipient,
+            f"New message about {place}",
+            [f"{name} sent you a message about {place}:", message.text],
+            "Read and reply on UniNest",
+            "/messages",
+        )
+    except Exception:
+        logger.exception("Could not email about message %s", message.id)

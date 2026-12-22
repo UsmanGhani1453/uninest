@@ -11,6 +11,16 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Saved places, messages, UMT and easier backups — 2026-12-23
+
+- Students can save places with the heart and compare them on the new Saved page. Up to 100; ones that aren't public are only counted until they are available again.
+- Students can message an owner from a listing, and both sides of a booking can message each other. Each sees the other's first name and last initial, never their email or phone number.
+- A new message sends an email only when the earlier ones have been read and the person isn't reading the conversation at that moment. Limits: 60 messages an hour and 15 new conversations a day per account.
+- When a listing is deleted, its conversations can still be read but not continued. Admins can't read messages, and there is no way to report or block someone yet.
+- UMT is in "Near my university". Superior University's main campus isn't on OpenStreetMap yet, so it's still missing.
+- Double-clicking `Back up UniNest.cmd` saves a copy of the live database. It asks for the connection string once and keeps it encrypted for that Windows account.
+- `python -m scripts.backup save` now refuses to save an empty database, which usually means the wrong one.
+
 ## Ready for free hosting — 2026-12-22
 
 - Added setup files and a step-by-step guide (`docs/13-going-live.md`) for running UniNest on the free plans of Vercel, MongoDB Atlas and Brevo. Render was planned first, but it asks for a payment card.

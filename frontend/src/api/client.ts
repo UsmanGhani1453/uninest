@@ -128,6 +128,26 @@ export type Notification = {
   read_at: string | null
 }
 
+/** Public saved places, and how many others aren't public right now. */
+export type SavedPlaces = { listings: Listing[]; unavailable_count: number }
+
+export type Conversation = {
+  id: string
+  listing_id: string
+  listing_title: string
+  student_id: string
+  /** First name and last initial of the other person. */
+  other_name: string
+  other_avatar_url: string | null
+  last_message_text: string
+  last_message_mine: boolean
+  last_message_at: string
+  unread_count: number
+  can_reply: boolean
+}
+
+export type ChatMessage = { id: string; text: string; mine: boolean; created_at: string }
+
 type RequestOptions = {
   method?: string
   token?: string | null
@@ -276,9 +296,22 @@ export const api = {
   updateBooking: (token: string, id: string, status: 'approved' | 'rejected' | 'cancelled') =>
     request<Booking>(`/bookings/${encodeURIComponent(id)}/status`, { method: 'PATCH', token, body: { status } }),
   notifications: (token: string) =>
-    request<{ items: Notification[]; unread_count: number }>('/notifications', { token }),
+    request<{ items: Notification[]; unread_count: number; unread_messages: number }>('/notifications', { token }),
   markNotificationRead: (token: string, id: string) =>
     request<Notification>(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH', token }),
   markAllNotificationsRead: (token: string) =>
     request<{ updated_count: number }>('/notifications/read-all', { method: 'PATCH', token }),
+  savedPlaces: (token: string) => request<SavedPlaces>('/saved', { token }),
+  savePlace: (token: string, listingId: string) =>
+    request<void>(`/saved/${encodeURIComponent(listingId)}`, { method: 'PUT', token }),
+  removeSavedPlace: (token: string, listingId: string) =>
+    request<void>(`/saved/${encodeURIComponent(listingId)}`, { method: 'DELETE', token }),
+  conversations: (token: string) => request<Conversation[]>('/conversations', { token }),
+  startConversation: (token: string, data: { text: string; listing_id?: string; booking_id?: string }) =>
+    request<Conversation>('/conversations', { method: 'POST', token, body: data }),
+  /** Also marks the conversation as read. */
+  messages: (token: string, id: string) =>
+    request<{ conversation: Conversation; messages: ChatMessage[] }>(`/conversations/${encodeURIComponent(id)}/messages`, { token }),
+  sendMessage: (token: string, id: string, text: string) =>
+    request<ChatMessage>(`/conversations/${encodeURIComponent(id)}/messages`, { method: 'POST', token, body: { text } }),
 }

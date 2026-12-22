@@ -7,7 +7,7 @@ import { messageOf } from '../format'
 import { Icon } from './Icon'
 
 export function NotificationsMenu({ session }: { session: Session }) {
-  const { goTo, showError } = useApp()
+  const { goTo, showError, setUnreadMessages } = useApp()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [open, setOpen] = useState(false)
@@ -20,6 +20,7 @@ export function NotificationsMenu({ session }: { session: Session }) {
         if (active) {
           setNotifications(result.items)
           setUnreadCount(result.unread_count)
+          setUnreadMessages(result.unread_messages)
         }
       } catch (error) {
         if (active) showError(messageOf(error, 'Unable to load notifications.'))
@@ -31,7 +32,7 @@ export function NotificationsMenu({ session }: { session: Session }) {
       active = false
       window.clearInterval(intervalId)
     }
-  }, [session.token, showError])
+  }, [session.token, showError, setUnreadMessages])
 
   async function markRead(notification: Notification) {
     if (notification.is_read) return

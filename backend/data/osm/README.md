@@ -4,11 +4,11 @@ UniNest places listings on a map by their area, and shows the nearest university
 
 ## Files
 
-- `lahore_places.json`: Lahore suburbs, neighbourhoods, quarters and universities, as returned by the Overpass query in `backend/scripts/build_areas.py` (`PLACES_QUERY`), downloaded in December 2026.
+- `lahore_places.json`: Lahore suburbs, neighbourhoods, quarters and universities, as returned by the Overpass query in `backend/scripts/build_areas.py` (`PLACES_QUERY`), downloaded in December 2026. UMT was added on 23 December.
 - `lahore_pois.json`: named parks, schools, hospitals, shopping places and metro or train stations in Lahore. This is OpenStreetMap data taken from the GharMap project's pipeline output (`pipeline/out/lahore/osm_pois.json`), https://github.com/iAmAbdullah01/gharmap, by Abdullah Ibn Talha, MIT licence.
 - `backend/app/data/lahore_areas.json`: what the app reads, built from the two files above by running `python -m scripts.build_areas` in `backend`.
 
-Universities come from the same OpenStreetMap download, but only the main campuses listed in `CAMPUSES` in `build_areas.py` are used, because OpenStreetMap's list also holds car parks, offices and single departments. Some well-known universities (for example UMT and Superior University) are not in the download yet; add them to OpenStreetMap or to the query, then to `CAMPUSES`.
+Universities come from the same OpenStreetMap download, but only the main campuses listed in `CAMPUSES` in `build_areas.py` are used, because OpenStreetMap's list also holds car parks, offices and single departments. UMT is mapped there but not marked as a university, so `UNTAGGED_CAMPUSES` names it. Superior University's main campus isn't on OpenStreetMap yet (checked 23 December 2026); add it there first, then refresh the download and add it to `CAMPUSES`.
 
 To refresh the areas, send `PLACES_QUERY` to https://overpass-api.de/api/interpreter, save the result as `lahore_places.json`, and run the build again.
 

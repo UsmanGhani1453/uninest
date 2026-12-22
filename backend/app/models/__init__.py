@@ -7,12 +7,15 @@ from app.models.password_reset import PasswordReset
 from app.models.email_confirmation import EmailConfirmation
 from app.models.stored_image import StoredImage
 from app.models.attempt_count import AttemptCount
+from app.models.saved_place import SavedPlace
+from app.models.conversation import Conversation, Message
 
 DOCUMENT_MODELS = [
     User, Listing, Booking, Review, Notification, PasswordReset, EmailConfirmation, StoredImage, AttemptCount,
+    SavedPlace, Conversation, Message,
 ]
 
 __all__ = [
     "User", "Listing", "Booking", "Review", "Notification", "PasswordReset", "EmailConfirmation",
-    "StoredImage", "AttemptCount", "DOCUMENT_MODELS",
+    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "DOCUMENT_MODELS",
 ]

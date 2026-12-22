@@ -13,7 +13,7 @@ export function BookingCard({ booking, onChange, onReviewed, ownerView = false }
   onReviewed?: () => void
   ownerView?: boolean
 }) {
-  const { session } = useApp()
+  const { session, openMessages } = useApp()
   const [reviewing, setReviewing] = useState(false)
   // Students can review an approved stay once they've moved in, and only once.
   const canReview = !ownerView && booking.status === 'approved' && booking.move_in_date <= localDateString() && booking.listing_title !== null
@@ -45,6 +45,18 @@ export function BookingCard({ booking, onChange, onReviewed, ownerView = false }
       {booking.resolution_note && <p className="review-note">{booking.resolution_note}</p>}
       {booking.status === 'cancelled' && booking.cancelled_at && <p className="muted">Cancelled on {booking.cancelled_at.slice(0, 10)}</p>}
       {booking.student_message && <p className="booking-message">“{booking.student_message}”</p>}
+      {booking.listing_title !== null && session && session.user.role !== 'admin' && (
+        <button
+          className="button button-secondary button-small message-button"
+          onClick={() => openMessages({
+            listingId: booking.listing_id,
+            listingTitle: booking.listing_title ?? '',
+            studentId: booking.student_id,
+            bookingId: booking.id,
+            name: ownerView ? booking.student_name ?? 'The student' : 'The owner',
+          })}
+        ><Icon name="message" size={16} /> {ownerView ? 'Message the student' : 'Message the owner'}</button>
+      )}
       <p className="booking-estimate">
         {ownerView && booking.commission_amount_snapshot !== undefined && booking.commission_rate_snapshot !== undefined
           && `Commission estimate: ${money(booking.commission_amount_snapshot)} (${Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent). `}

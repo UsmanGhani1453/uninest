@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin' | 'profile' | 'forgot' | 'reset' | 'confirm'
+export type Page = 'browse' | 'detail' | 'auth' | 'owner' | 'student' | 'admin' | 'saved' | 'messages' | 'profile' | 'forgot' | 'reset' | 'confirm'
 export type Route = { page: Page; listingId?: string }
 type Role = 'student' | 'owner' | 'admin'
 
@@ -8,6 +8,8 @@ const pagePaths: Record<Exclude<Page, 'detail'>, string> = {
   browse: '/',
   auth: '/sign-in',
   student: '/bookings',
+  saved: '/saved',
+  messages: '/messages',  // also linked from emails
   owner: '/owner',
   admin: '/admin',
   profile: '/profile',
@@ -45,6 +47,8 @@ export function homePage(role: Role): Exclude<Page, 'detail'> {
 export function guardRoute(route: Route, role: Role | null): Route {
   if (route.page === 'auth' && role) return { page: homePage(role) }
   if (route.page === 'profile' && !role) return { page: 'auth' }
+  if (route.page === 'saved') return role === 'student' ? route : { page: role ? 'browse' : 'auth' }
+  if (route.page === 'messages') return role === 'admin' ? { page: 'browse' } : role ? route : { page: 'auth' }
   if (route.page === 'owner' || route.page === 'student' || route.page === 'admin') {
     if (!role) return { page: 'auth' }
     if (role !== route.page) return { page: 'browse' }

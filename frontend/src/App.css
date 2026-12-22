@@ -2698,6 +2698,255 @@ p.sign-in-prompt,
   font-size: 12px;
 }
 
+/* ---------- Saved places and messages ---------- */
+
+.listing-card {
+  position: relative;
+}
+
+.card-save {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgb(255 255 255 / 95%);
+  box-shadow: var(--shadow-sm);
+}
+
+.save-button.is-saved .icon {
+  color: var(--danger);
+  fill: currentColor;
+}
+
+.detail-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.detail-title-row h1 {
+  min-width: 0;
+}
+
+.save-button {
+  flex: none;
+}
+
+.booking-item .message-button {
+  justify-self: start;
+}
+
+.booking-card > .message-button {
+  margin-top: 12px;
+}
+
+.message-count {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nav-link .message-count {
+  margin-left: 6px;
+}
+
+.messages-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  /* Leaves room for the page heading, so the message box stays on screen. */
+  height: clamp(380px, calc(100dvh - 250px), 680px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.conversation-list {
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.conversation-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.conversation-item:hover {
+  background: var(--bg-subtle);
+}
+
+.conversation-item[aria-current='true'] {
+  background: var(--accent-soft);
+}
+
+.conversation-item[aria-current='true'] .avatar {
+  background: var(--bg);
+}
+
+.conversation-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.conversation-summary {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.conversation-summary > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-summary strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.thread-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.thread-heading > div {
+  min-width: 0;
+}
+
+.thread-heading h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.thread-heading p {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-back {
+  display: none;
+}
+
+.thread-empty {
+  margin: auto;
+  padding: 24px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.thread-closed {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.message-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.message {
+  align-self: flex-start;
+  max-width: 80%;
+}
+
+.message p {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--bg-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.message time {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.message-mine {
+  align-self: flex-end;
+  text-align: right;
+}
+
+.message-mine p {
+  background: var(--accent);
+  color: white;
+  text-align: left;
+}
+
+.message-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.message-form textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  resize: none;
+}
+
+@media (max-width: 780px) {
+  /* One at a time: the list, or the open conversation. */
+  .messages-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .conversation-list {
+    border-right: 0;
+  }
+
+  .thread-open .conversation-list,
+  .messages-layout:not(.thread-open) .thread {
+    display: none;
+  }
+
+  .thread-back {
+    display: inline-grid;
+  }
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1000px) {
@@ -2766,12 +3015,21 @@ p.sign-in-prompt,
   .topbar nav {
     order: 3;
     flex-basis: 100%;
+    gap: 0;
     margin: 0 -8px;
     overflow-x: auto;
+    scrollbar-width: none;
   }
 
+  /* Small enough for a student's four links and the unread count to fit on a phone. */
   .nav-link {
+    padding: 8px;
+    font-size: 14px;
     white-space: nowrap;
+  }
+
+  .nav-link .message-count {
+    margin-left: 4px;
   }
 
   .account-actions {

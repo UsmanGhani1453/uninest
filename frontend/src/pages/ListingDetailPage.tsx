@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { NearbyPlaces } from '../components/NearbyPlaces'
 import { PhotoGallery } from '../components/PhotoGallery'
 import { ListingReviews, RatingBadge } from '../components/Reviews'
+import { SaveButton } from '../components/SaveButton'
 import { dateAndTime, localDateString, messageOf, money, plural } from '../format'
 
 // The map library is large, so it loads only when a map is shown.
@@ -36,7 +37,7 @@ function previewStatus(listing: Listing, isPublic: boolean): PreviewStatus {
  * so the page fetches it. Render with `key={listingId}` so each listing starts fresh.
  */
 export function ListingDetailPage({ listingId, initialListing }: { listingId: string; initialListing: Listing | null }) {
-  const { session, loading, setLoading, showError, showNotice, clearError, goTo } = useApp()
+  const { session, loading, setLoading, showError, showNotice, clearError, goTo, openMessages } = useApp()
   const [listing, setListing] = useState<Listing | null>(initialListing)
   const [missing, setMissing] = useState(false)
 
@@ -113,7 +114,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
         </div>
       )}
       <div className="detail-heading">
-        <h1>{listing.title}</h1>
+        <div className="detail-title-row"><h1>{listing.title}</h1>{!preview && <SaveButton listing={listing} long />}</div>
         <p className="detail-subtitle">
           {listing.is_verified && <span className="verified-inline"><Icon name="shield" size={16} /> Verified</span>}
           <a className="rating-link" href="#reviews" onClick={(event) => { event.preventDefault(); document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }) }}><RatingBadge listing={listing} long /></a>
@@ -167,6 +168,12 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
             : session
               ? <p className="sign-in-prompt">Only student accounts can request a seat.</p>
               : <div className="sign-in-prompt"><button className="button button-primary button-wide button-large" onClick={() => goTo('auth')}>Sign in to request a seat</button><p>Booking requests are for student accounts.</p></div>}
+          {!preview && session?.user.role === 'student' && (
+            <button
+              className="button button-secondary button-wide message-button"
+              onClick={() => openMessages({ listingId: listing.id, listingTitle: listing.title, studentId: session.user.id, name: 'The owner' })}
+            ><Icon name="message" size={16} /> Message the owner</button>
+          )}
           <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved. You’ll then see the owner’s contact details.</p>
         </aside>
       </div>

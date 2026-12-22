@@ -12,6 +12,7 @@ from app.models.user import User
 from app.routers.bookings import stay_end_date
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
+from app.models.saved_place import SavedPlace
 from app.services.amenities import AmenityFilter, amenity_query
 from app.services.areas import distance_m, find_area, find_university, listing_point, nearby_places
 from app.services.attempts import Limit, count_attempt
@@ -181,9 +182,8 @@ async def get_listing(listing_id: str, user: User | None = Depends(get_optional_
     item = await Listing.get(listing_id)
     if not item:
         raise HTTPException(status_code=404, detail="Listing not found")
-    public = item.is_verified and not item.is_rejected and item.is_available and bool(item.rooms)
     can_preview = user is not None and (user.role == "admin" or (user.role == "owner" and item.owner_id == str(user.id)))
-    if not public and not can_preview:
+    if not item.is_public and not can_preview:
         raise HTTPException(status_code=404, detail="Listing not found")
     (response,) = await to_responses([item])
     return response
@@ -296,8 +296,9 @@ async def delete_listing(
                         ),
                     )
                 await item.delete(session=session)
-                # Past bookings stay for history; reviews and photos belong only to this listing.
+                # Past bookings and messages stay for history; the rest belongs only to this listing.
                 await Review.find(Review.listing_id == listing_id, session=session).delete(session=session)
+                await SavedPlace.find(SavedPlace.listing_id == listing_id, session=session).delete(session=session)
     except PyMongoError as error:
         raise HTTPException(
             status_code=503, detail="This listing changed while it was being deleted. Please try again."

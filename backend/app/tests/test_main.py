@@ -373,7 +373,7 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
             headers={"Authorization": f"Bearer {student_token}"},
         )
         assert student_notifications.status_code == 200
-        assert student_notifications.json() == {"items": [], "unread_count": 0}
+        assert student_notifications.json() == {"items": [], "unread_count": 0, "unread_messages": 0}
 
         another_user_cannot_read_notification = client.patch(
             f"/api/v1/notifications/{request_notification['id']}/read",

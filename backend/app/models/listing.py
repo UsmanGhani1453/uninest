@@ -50,6 +50,11 @@ class Listing(Document):
     is_available: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+    @property
+    def is_public(self) -> bool:
+        """Whether students can find and open it."""
+        return self.is_verified and not self.is_rejected and self.is_available and bool(self.rooms)
+
     class Settings:
         name = "listings"
         indexes = [

@@ -23,11 +23,14 @@ PLACES_QUERY = (
     "[out:json][timeout:120];("
     f'nwr["place"~"^(suburb|neighbourhood|quarter)$"]({BBOX});'
     f'nwr["amenity"="university"]({BBOX});'
+    "way(351390639);"  # UMT, see UNTAGGED_CAMPUSES
     ");out center tags;"
 )
 
 # Larger places win when two share a name.
 PLACE_RANK = {"suburb": 0, "quarter": 1, "neighbourhood": 2}
+# Campuses OpenStreetMap has mapped but not marked as universities (OSM elements, "type/id").
+UNTAGGED_CAMPUSES = {"way/351390639"}  # University of Management and Technology, Johar Town
 # Names students use that OpenStreetMap files under another name: alias -> OSM element ("type/id").
 ALIASES = {
     "New Campus": "way/316465315",  # University of the Punjab, New Campus
@@ -45,6 +48,7 @@ CAMPUSES = [
     ("FAST-NUCES Lahore", "FAST", "FAST University Lahore Campus"),
     ("COMSATS University Lahore", "COMSATS", "COMSATS Institute Of Information Technology"),
     ("University of Central Punjab", "UCP", "University Of Central Punjab"),
+    ("University of Management and Technology", "UMT", "University Of Management And Technology"),
     ("The University of Lahore", "UOL", "The University Of Lahore"),
     ("Forman Christian College University", "FCCU", "Forman Christian College University"),
     ("Information Technology University", "ITU", "Information Technology University (ITU)"),
@@ -115,7 +119,7 @@ def build() -> dict:
         if not name:
             continue
         lat, lng = point(element)
-        if tags.get("amenity") == "university":
+        if tags.get("amenity") == "university" or f"{element['type']}/{element['id']}" in UNTAGGED_CAMPUSES:
             if name.lower() not in seen_universities:
                 seen_universities.add(name.lower())
                 universities.append({"name": name, "lat": lat, "lng": lng})

@@ -72,6 +72,27 @@ This is a conceptual starting point, not a finalized schema. Final entities depe
 - cancelled_at / cancelled_by, when cancelled
 - created_at / updated_at
 
+### saved_places
+- id
+- student_id
+- listing_id
+- created_at
+
+### conversations (one per student and listing)
+- id
+- listing_id / listing_title
+- student_id
+- owner_id
+- last message: time, text and sender
+- unread count and last-seen time for each side
+
+### messages
+- id
+- conversation_id
+- sender_id
+- text
+- created_at
+
 ### commission_records (if commission is managed in-app)
 - id
 - booking_id

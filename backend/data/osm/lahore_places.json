@@ -11300,6 +11300,20 @@
     "place": "neighbourhood",
     "type": "multipolygon"
   }
+},
+{
+  "type": "way",
+  "id": 351390639,
+  "center": {
+    "lat": 31.4514590,
+    "lon": 74.2939507
+  },
+  "tags": {
+    "building": "commercial",
+    "name": "University of Management and Technology",
+    "plant:source": "solar",
+    "power": "plant"
+  }
 }
 
   ]

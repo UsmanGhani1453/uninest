@@ -9,7 +9,7 @@ function navClass(active: boolean) {
 }
 
 export function Header({ page, onSignOut }: { page: Page; onSignOut: () => void }) {
-  const { session, goTo } = useApp()
+  const { session, goTo, unreadMessages } = useApp()
   const role = session?.user.role
 
   return (
@@ -18,9 +18,15 @@ export function Header({ page, onSignOut }: { page: Page; onSignOut: () => void 
         <Brand onClick={() => goTo('browse')} />
         <nav aria-label="Main navigation">
           <button className={navClass(page === 'browse' || page === 'detail')} onClick={() => goTo('browse')}>Find a place</button>
+          {role === 'student' && <button className={navClass(page === 'saved')} onClick={() => goTo('saved')}>Saved</button>}
           {role === 'student' && <button className={navClass(page === 'student')} onClick={() => goTo('student')}>My bookings</button>}
           {role === 'owner' && <button className={navClass(page === 'owner')} onClick={() => goTo('owner')}>Dashboard</button>}
           {role === 'admin' && <button className={navClass(page === 'admin')} onClick={() => goTo('admin')}>Review listings</button>}
+          {(role === 'student' || role === 'owner') && (
+            <button className={navClass(page === 'messages')} onClick={() => goTo('messages')}>
+              Messages{unreadMessages > 0 && <span className="message-count" aria-label={`, ${unreadMessages} unread`}>{unreadMessages}</span>}
+            </button>
+          )}
         </nav>
         <div className="account-actions">
           {session

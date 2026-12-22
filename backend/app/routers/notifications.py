@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.core.dependencies import get_current_user
 from app.models.notification import Notification
 from app.models.user import User
+from app.routers.conversations import unread_messages
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -33,7 +34,12 @@ async def list_notifications(user: User = Depends(get_current_user)):
         Notification.recipient_id == str(user.id),
         Notification.is_read == False,
     ).count()
-    return {"items": [notification_dict(item) for item in items], "unread_count": unread_count}
+    return {
+        "items": [notification_dict(item) for item in items],
+        "unread_count": unread_count,
+        # Sent along so the site can show both counts with one request.
+        "unread_messages": await unread_messages(user),
+    }
 
 
 @router.patch("/{notification_id}/read")

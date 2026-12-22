@@ -4,6 +4,16 @@ import type { Page } from './routes'
 
 export type Session = { token: string; user: User }
 
+/** Who to write to: about a listing (students), or about a booking (either side). */
+export type MessageTarget = {
+  listingId: string
+  listingTitle: string
+  studentId: string
+  bookingId?: string
+  /** What to call the other person before they've answered. */
+  name: string
+}
+
 /** App-wide state and actions that pages share: session, the loading bar, messages and navigation. */
 export type AppActions = {
   session: Session | null
@@ -14,6 +24,13 @@ export type AppActions = {
   clearError: () => void
   goTo: (page: Exclude<Page, 'detail'>) => void
   openListing: (listing: Listing) => void
+  openMessages: (target: MessageTarget) => void
+  /** Conversations with unread messages. */
+  unreadMessages: number
+  setUnreadMessages: (count: number) => void
+  /** The student's saved places; null until loaded, or when not signed in as a student. */
+  savedIds: ReadonlySet<string> | null
+  toggleSaved: (listing: Listing) => void
 }
 
 export const AppContext = createContext<AppActions | null>(null)

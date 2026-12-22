@@ -3,10 +3,9 @@ import { api } from '../api/client'
 import type { Listing, University } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
-import { ListingCover } from '../components/ListingCover'
-import { RatingBadge } from '../components/Reviews'
+import { ListingCard } from '../components/ListingCard'
 import { SearchControls } from '../components/SearchControls'
-import { distance, messageOf, money, plural } from '../format'
+import { messageOf, plural } from '../format'
 import { emptySearch, extraFilterCount, hasFilters, searchParams } from '../search'
 import type { SearchFilters } from '../search'
 
@@ -214,22 +213,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
         {!showMap && (listings.length === 0 && !loading
           ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>{extraFilterCount(appliedSearch) > 0 ? 'Try removing a filter or two.' : campus ? `Try a wider distance from ${campus.short}, or a different budget.` : 'Try a different area or a wider budget.'}</p>{hasFilters(appliedSearch) && <button className="button button-secondary" onClick={() => applyNow(emptySearch)}>Clear all filters</button>}</div>
           : <div className="listing-grid">{listings.map((listing) => (
-            <article className="listing-card" key={listing.id}>
-              <button className="listing-image" onClick={() => openListing(listing)} aria-label={`View ${listing.title}`} tabIndex={-1}>
-                <ListingCover listing={listing} />
-                <span className="verified-chip"><Icon name="shield" size={14} /> Verified</span>
-              </button>
-              <div className="listing-card-body">
-                <div className="listing-card-top"><span className="listing-type">{listing.accommodation_type}</span><span className="listing-location"><Icon name="pin" size={14} /><span>{listing.area}</span></span></div>
-                <h3><button className="listing-title" title={listing.title} onClick={() => openListing(listing)}>{listing.title}</button></h3>
-                {listing.distance_m != null && campus && <p className="listing-distance"><Icon name="school" size={14} /> {distance(listing.distance_m)} from {campus.short}</p>}
-                <p className="listing-capacity">{plural(listing.rooms?.length ?? listing.bedrooms, 'room')} · {plural(listing.capacity, 'seat')}</p>
-                <div className="listing-card-bottom">
-                  <p className="listing-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
-                  <RatingBadge listing={listing} />
-                </div>
-              </div>
-            </article>
+            <ListingCard key={listing.id} listing={listing} campus={campus} />
           ))}</div>)}
         {hasMore && (
           <div className="show-more">

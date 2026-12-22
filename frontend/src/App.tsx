@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setSlowServerHandler, setUnauthorizedHandler } from './api/client'
 import type { Listing, User } from './api/client'
 import { AppContext } from './app-context'
-import type { AppActions, Session } from './app-context'
+import type { AppActions, MessageTarget, Session } from './app-context'
 import { Brand } from './components/Brand'
 import { ConfirmEmailNotice } from './components/ConfirmEmailNotice'
 import { Header } from './components/Header'
@@ -13,16 +13,21 @@ import { AuthPage } from './pages/AuthPage'
 import { BrowsePage } from './pages/BrowsePage'
 import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { ListingDetailPage } from './pages/ListingDetailPage'
+import { MessagesPage } from './pages/MessagesPage'
 import { OwnerDashboard } from './pages/OwnerDashboard'
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
 import { ProfilePage } from './pages/ProfilePage'
+import { SavedPage } from './pages/SavedPage'
 import { StudentBookingsPage } from './pages/StudentBookingsPage'
 import { guardRoute, homePage, parseRoute, useRoute } from './routes'
 import type { Page } from './routes'
 import { emptySearch } from './search'
+import { useSavedPlaces } from './use-saved-places'
 import './App.css'
 
 const SESSION_KEY = 'uninest.session'
+// Signing in leads back to these when the site was opened on one of them.
+const SIGNED_IN_PAGES = ['student', 'owner', 'admin', 'saved', 'messages', 'profile'] as const
 
 function readSession(): Session | null {
   const value = localStorage.getItem(SESSION_KEY)
@@ -48,6 +53,9 @@ function App() {
   const [search, setSearch] = useState(emptySearch)
   const [appliedSearch, setAppliedSearch] = useState(emptySearch)
   const [listingDraft, setListingDraft] = useState(emptyListingDraft)
+  const [unreadMessages, setUnreadMessages] = useState(0)
+  const [messageTarget, setMessageTarget] = useState<MessageTarget | null>(null)
+  const [savedIds, setSavedPlace] = useSavedPlaces(session, setError)
 
   // The page the site was opened on, for example from a link in an email, so signing in can lead there.
   const [openedPage, setOpenedPage] = useState<Page | null>(() => parseRoute(window.location.pathname).page)
@@ -71,6 +79,7 @@ function App() {
     setError('')
     setNotice('')
     setSelectedListing(null)
+    setMessageTarget(null)
     setOpenedPage(null)
     navigate({ page: nextPage })
   }, [navigate])
@@ -83,6 +92,20 @@ function App() {
     navigate({ page: 'detail', listingId: listing.id })
   }, [navigate])
 
+  const openMessages = useCallback((target: MessageTarget) => {
+    goTo('messages')
+    setMessageTarget(target)
+  }, [goTo])
+
+  const toggleSaved = useCallback((listing: Listing) => {
+    if (savedIds) {
+      void setSavedPlace(listing, !savedIds.has(listing.id))
+      return
+    }
+    goTo('auth')
+    setNotice('Sign in with a student account to save places.')
+  }, [savedIds, setSavedPlace, goTo])
+
   const clearError = useCallback(() => setError(''), [])
 
   const signIn = useCallback((nextSession: Session) => {
@@ -90,7 +113,7 @@ function App() {
     setSession(nextSession)
     const role = nextSession.user.role
     // Only pages that needed signing in, and only if this account may see them.
-    const wanted = openedPage === 'student' || openedPage === 'owner' || openedPage === 'admin' || openedPage === 'profile' ? openedPage : null
+    const wanted = SIGNED_IN_PAGES.find((signedInPage) => signedInPage === openedPage)
     goTo(wanted && guardRoute({ page: wanted }, role).page === wanted ? wanted : homePage(role))
     setWelcomeUser(nextSession.user)
   }, [goTo, openedPage])
@@ -109,6 +132,7 @@ function App() {
     localStorage.removeItem(SESSION_KEY)
     setSession(null)
     setWelcomeUser(null)
+    setUnreadMessages(0)
     // An unsaved listing belongs to the account that wrote it.
     setListingDraft(emptyListingDraft)
     goTo('browse')
@@ -153,7 +177,12 @@ function App() {
     clearError,
     goTo,
     openListing,
-  }), [session, loading, clearError, goTo, openListing])
+    openMessages,
+    unreadMessages,
+    setUnreadMessages,
+    savedIds,
+    toggleSaved,
+  }), [session, loading, clearError, goTo, openListing, openMessages, unreadMessages, savedIds, toggleSaved])
 
   return (
     <AppContext value={actions}>
@@ -190,6 +219,14 @@ function App() {
             <OwnerDashboard session={session} draft={listingDraft} onDraftChange={setListingDraft} />
           )}
           {page === 'student' && session?.user.role === 'student' && <StudentBookingsPage session={session} />}
+          {page === 'saved' && session?.user.role === 'student' && <SavedPage key={session.user.id} session={session} />}
+          {page === 'messages' && session && session.user.role !== 'admin' && (
+            <MessagesPage
+              key={`${session.user.id} ${messageTarget?.listingId} ${messageTarget?.studentId}`}
+              session={session}
+              target={messageTarget}
+            />
+          )}
           {page === 'forgot' && <ForgotPasswordPage />}
           {page === 'reset' && <ResetPasswordPage onReset={finishPasswordReset} />}
           {page === 'confirm' && <ConfirmEmailPage onUserChange={updateUser} />}
