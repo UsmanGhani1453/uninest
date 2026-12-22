@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Listing, University } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCover } from '../components/ListingCover'
 import { RatingBadge } from '../components/Reviews'
+import { SearchControls } from '../components/SearchControls'
 import { distance, messageOf, money, plural } from '../format'
-import { emptySearch, searchParams } from '../search'
+import { emptySearch, extraFilterCount, hasFilters, searchParams } from '../search'
 import type { SearchFilters } from '../search'
 
 // The map library is large, so it loads only when the map view is opened.
@@ -56,12 +57,28 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
 
   const campus = universities.find((university) => university.name === appliedSearch.near) ?? null
 
-  /** Campus and distance apply as soon as they're picked. */
+  // The search currently on screen, so "Show more" can tell if it changed while loading.
+  const currentSearch = useRef(appliedSearch)
+  useEffect(() => {
+    currentSearch.current = appliedSearch
+  }, [appliedSearch])
+
+  /** Campus, distance, filters and sorting apply as soon as they're picked. */
   function applyNow(change: Partial<SearchFilters>) {
     const next = { ...search, ...change }
     onSearchChange(next)
     onApplySearch(next)
   }
+
+  function changeCampus(near: string) {
+    applyNow({
+      near,
+      within_km: near ? search.within_km : '',
+      // "Newest first" is only a separate choice with a campus; without one it's the usual order.
+      sort: !near && search.sort === 'newest' ? '' : search.sort,
+    })
+  }
+
   // Remembered for the session, so coming back from a listing keeps the same view.
   const [view, setView] = useState<'list' | 'map'>(() => (sessionStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'))
 
@@ -99,6 +116,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
     setLoadingMore(true)
     try {
       const page = await fetchPage(appliedSearch, listings.length)
+      if (currentSearch.current !== appliedSearch) return
       // Skip any listing already shown, in case new ones were published in between.
       setListings((current) => [...current, ...page.items.filter((item) => !current.some((shown) => shown.id === item.id))])
       setHasMore(page.hasMore)
@@ -147,7 +165,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
             <label className="near-field">
               <Icon name="school" size={18} />
               <span className="visually-hidden">Near university</span>
-              <select value={search.near} onChange={(event) => applyNow({ near: event.target.value, within_km: event.target.value ? search.within_km : '' })}>
+              <select value={search.near} onChange={(event) => changeCampus(event.target.value)}>
                 <option value="">Near my university…</option>
                 {universities.map((university) => <option key={university.name} value={university.name}>{university.name} ({university.short})</option>)}
               </select>
@@ -176,12 +194,13 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
             <h2 id="results-title">{campus ? `Places near ${campus.short}` : 'Places to stay'}</h2>
             {!loading && <span className="result-count">{hasMore ? `${listings.length}+ places` : plural(listings.length, 'place')}</span>}
           </div>
-          {campus && <button className="text-button clear-near" onClick={() => applyNow({ near: '', within_km: '' })}>Clear university</button>}
+          {campus && <button className="text-button clear-near" onClick={() => changeCampus('')}>Clear university</button>}
           <div className="view-switch" role="group" aria-label="Show results as">
             <button aria-pressed={view === 'list'} onClick={() => changeView('list')}><Icon name="list" size={16} /> List</button>
             <button aria-pressed={view === 'map'} onClick={() => changeView('map')}><Icon name="map" size={16} /> Map</button>
           </div>
         </div>
+        <SearchControls filters={search} onChange={applyNow} />
         {showMap && <>
           <Suspense fallback={<div className="listing-map listing-map-browse map-loading" />}>
             <ListingMap variant="browse" listings={listings} onOpen={openListing} campus={campus} />
@@ -191,9 +210,9 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
             {unplaced > 0 && ` ${plural(unplaced, 'place')} with an area we can’t map ${unplaced === 1 ? 'is' : 'are'} only in the list.`}
           </p>
         </>}
-        {campus && listings.length > 0 && <p className="map-note near-note">Nearest first, measured in a straight line from {campus.name} to each building, or to the centre of its area if the owner hasn’t pinned it. Places we can’t map aren’t included.</p>}
+        {campus && listings.length > 0 && <p className="map-note near-note">{appliedSearch.sort ? 'Distances are' : 'Nearest first,'} measured in a straight line from {campus.name} to each building, or to the centre of its area if the owner hasn’t pinned it. Places we can’t map aren’t included.</p>}
         {!showMap && (listings.length === 0 && !loading
-          ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>{campus ? `Try a wider distance from ${campus.short}, or a different budget.` : 'Try a different area or a wider budget.'}</p>{Object.values(appliedSearch).some(Boolean) && <button className="button button-secondary" onClick={() => applyNow(emptySearch)}>Clear all filters</button>}</div>
+          ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>{extraFilterCount(appliedSearch) > 0 ? 'Try removing a filter or two.' : campus ? `Try a wider distance from ${campus.short}, or a different budget.` : 'Try a different area or a wider budget.'}</p>{hasFilters(appliedSearch) && <button className="button button-secondary" onClick={() => applyNow(emptySearch)}>Clear all filters</button>}</div>
           : <div className="listing-grid">{listings.map((listing) => (
             <article className="listing-card" key={listing.id}>
               <button className="listing-image" onClick={() => openListing(listing)} aria-label={`View ${listing.title}`} tabIndex={-1}>

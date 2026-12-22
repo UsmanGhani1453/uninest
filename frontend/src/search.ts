@@ -8,9 +8,33 @@ export type SearchFilters = {
   near: string
   /** Kilometres from `near`, or '' for any distance. */
   within_km: string
+  room: '' | 'single' | 'shared'
+  /** Lowest average rating to show, or ''. */
+  min_rating: string
+  /** Values from AMENITY_FILTERS; places must have all of them. */
+  amenities: string[]
+  /** '' is the usual order: nearest first with a campus, otherwise newest first. */
+  sort: string
 }
 
-export const emptySearch: SearchFilters = { q: '', area: '', min_rent: '', max_rent: '', type: '', near: '', within_km: '' }
+/** The API recognises each of these however the owner typed it, for example "wi-fi" or "Internet". */
+export const AMENITY_FILTERS = [
+  { value: 'wifi', label: 'WiFi' },
+  { value: 'meals', label: 'Meals' },
+  { value: 'laundry', label: 'Laundry' },
+  { value: 'air_conditioning', label: 'Air conditioning' },
+  { value: 'furnished', label: 'Furnished' },
+  { value: 'attached_bath', label: 'Attached bath' },
+  { value: 'power_backup', label: 'Power backup' },
+  { value: 'kitchen', label: 'Kitchen' },
+  { value: 'parking', label: 'Parking' },
+  { value: 'security', label: 'Security' },
+]
+
+/** The filters behind the "Filters" button, all cleared. */
+export const noExtraFilters = { room: '', min_rating: '', amenities: [] } satisfies Partial<SearchFilters>
+
+export const emptySearch: SearchFilters = { q: '', area: '', min_rent: '', max_rent: '', type: '', near: '', within_km: '', ...noExtraFilters, sort: '' }
 
 export function searchParams(filters: SearchFilters) {
   const params = new URLSearchParams()
@@ -23,5 +47,19 @@ export function searchParams(filters: SearchFilters) {
     params.set('near', filters.near)
     if (filters.within_km) params.set('within_km', filters.within_km)
   }
+  if (filters.room) params.set('room', filters.room)
+  if (filters.min_rating) params.set('min_rating', filters.min_rating)
+  for (const amenity of filters.amenities) params.append('amenities', amenity)
+  if (filters.sort) params.set('sort', filters.sort)
   return params
+}
+
+/** How many filters behind the "Filters" button are on. */
+export function extraFilterCount(filters: SearchFilters) {
+  return Number(filters.room !== '') + Number(filters.min_rating !== '') + filters.amenities.length
+}
+
+/** Whether anything narrows the results; sorting doesn't. */
+export function hasFilters(filters: SearchFilters) {
+  return searchParams({ ...filters, sort: '' }).size > 0
 }

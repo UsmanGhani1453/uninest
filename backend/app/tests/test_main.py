@@ -1453,3 +1453,80 @@ def test_tokens_from_before_password_versions_still_work():
         assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {old_token}"}).status_code == 200
         ahead = create_access_token(claims["sub"], 1)
         assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {ahead}"}).status_code == 401
+
+
+def _add_reviews(listing_id: str, *ratings: int) -> None:
+    now = datetime.now(timezone.utc)
+    _raw_collection("reviews").insert_many([
+        {
+            "listing_id": listing_id, "student_id": uuid4().hex, "booking_id": uuid4().hex,
+            "rating": rating, "comment": "Fine", "created_at": now,
+        }
+        for rating in ratings
+    ])
+
+
+def test_search_sorts_by_price_and_rating_with_stable_pages():
+    with TestClient(app) as client:
+        _, (mid, cheap, dear, mid_newer) = _owner_with_verified_listings(client, [
+            {"rent_per_month": 20000, "area": "Gulberg"}, {"rent_per_month": 10000, "area": "DHA"},
+            {"rent_per_month": 30000, "area": "Anarkali"}, {"rent_per_month": 20000, "area": "Nowhere Special"},
+        ])
+
+        def search(**params):
+            response = client.get("/api/v1/listings", params=params)
+            assert response.status_code == 200, response.text
+            return [item["id"] for item in response.json()]
+
+        assert search() == search(sort="newest") == [mid_newer, dear, cheap, mid]
+        assert search(sort="price_low") == [cheap, mid_newer, mid, dear]
+        assert search(sort="price_high") == [dear, mid_newer, mid, cheap]
+
+        _add_reviews(cheap, 4, 4)
+        _add_reviews(mid, 4)
+        _add_reviews(dear, 5, 4)
+        by_rating = [dear, cheap, mid, mid_newer]
+        assert search(sort="rating") == by_rating
+        assert [search(sort="rating", skip=n, limit=1)[0] for n in range(4)] == by_rating
+        assert search(min_rating=4) == [dear, cheap, mid]
+        assert search(min_rating=4.5) == [dear]
+
+        # With a campus, sorting by something else still gives distances and leaves out unmapped areas.
+        near = {"near": "University of the Punjab, Old Campus"}
+        assert search(**near) == [dear, mid, cheap]
+        assert search(**near, sort="price_low") == [cheap, mid, dear]
+        assert search(**near, sort="newest") == [dear, cheap, mid]
+        assert search(**near, sort="rating", min_rating=4, within_km=8) == [dear, mid]
+        items = client.get("/api/v1/listings", params={**near, "sort": "price_low"}).json()
+        assert all(item["distance_m"] > 0 for item in items)
+
+        for bad in ({"sort": "cheapest"}, {"min_rating": 6}, {"room": "double"}, {"amenities": "pool"}):
+            assert client.get("/api/v1/listings", params=bad).status_code == 422, bad
+
+
+def test_search_filters_by_room_and_amenities_however_owners_type_them():
+    with TestClient(app) as client:
+        _, (single, shared, both, bare) = _owner_with_verified_listings(client, [
+            {"amenities": ["Fast wi-fi", "A.C.", "Semi furnished"]},
+            {"amenities": ["Internet", "Mess", "UPS backup"], "rooms": [{"name": "Dorm", "seat_count": 4}]},
+            {
+                "amenities": ["WiFi", "AC", "Attached washroom", "CCTV"],
+                "rooms": [{"name": "One", "seat_count": 1}, {"name": "Two", "seat_count": 2}],
+            },
+            {"amenities": ["No wifi", "un-furnished", "Unfurnished", "Vacuum", "Groups welcome"]},
+        ])
+
+        def search(**params):
+            response = client.get("/api/v1/listings", params=params)
+            assert response.status_code == 200, response.text
+            return {item["id"] for item in response.json()}
+
+        assert search(room="single") == {single, both, bare}
+        assert search(room="shared") == {shared, both}
+        assert search(amenities="wifi") == {single, shared, both}
+        assert search(amenities="air_conditioning") == {single, both}
+        assert search(amenities="furnished") == {single}
+        assert search(amenities="meals") == search(amenities="power_backup") == {shared}
+        assert search(amenities="attached_bath") == search(amenities="security") == {both}
+        assert search(amenities=["wifi", "air_conditioning"], room="shared") == {both}
+        assert search(amenities="parking") == set()

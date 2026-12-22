@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from beanie import PydanticObjectId
@@ -9,6 +10,7 @@ from app.models.listing import Listing, ListingRoom
 from app.models.user import User
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
+from app.services.amenities import AmenityFilter, amenity_query
 from app.services.areas import distance_m, find_area, find_university, listing_point, nearby_places
 from app.services.ratings import RatingSummary, rating_summaries
 from app.services.storage import save_image
@@ -45,9 +47,22 @@ def to_response(item: Listing, rating: RatingSummary | None = None) -> ListingRe
     )
 
 
-async def to_responses(items: list[Listing]) -> list[ListingResponse]:
-    ratings = await rating_summaries(str(item.id) for item in items)
+async def to_responses(
+    items: list[Listing], ratings: dict[str, RatingSummary] | None = None
+) -> list[ListingResponse]:
+    if ratings is None:
+        ratings = await rating_summaries(str(item.id) for item in items)
     return [to_response(item, ratings.get(str(item.id))) for item in items]
+
+
+ListingSort = Literal["newest", "price_low", "price_high", "rating"]
+
+# Ties end on the id, so a listing never repeats or goes missing between pages.
+NEWEST_FIRST = [("created_at", -1), ("_id", -1)]
+DATABASE_SORTS = {
+    "price_low": [("rent_per_month", 1), *NEWEST_FIRST],
+    "price_high": [("rent_per_month", -1), *NEWEST_FIRST],
+}
 
 
 @router.get("", response_model=list[ListingResponse])
@@ -60,6 +75,12 @@ async def search_listings(
     max_rent: float | None = Query(default=None, ge=0),
     near: str | None = Query(default=None, description="A campus name from GET /areas; results come nearest first"),
     within_km: float | None = Query(default=None, gt=0, le=50, description="With near: only places this close"),
+    room: Literal["single", "shared"] | None = Query(
+        default=None, description="Has a room with one seat, or a room with more than one"
+    ),
+    amenities: list[AmenityFilter] = Query(default=[], description="Repeat for more; places must have them all"),
+    min_rating: float | None = Query(default=None, ge=1, le=5, description="Leaves out places with no reviews"),
+    sort: ListingSort | None = Query(default=None, description="Default: nearest first with near, else newest"),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
 ):
@@ -84,6 +105,9 @@ async def search_listings(
         filters.append(Listing.rent_per_month >= min_rent)
     if max_rent is not None:
         filters.append(Listing.rent_per_month <= max_rent)
+    if room:
+        filters.append({"rooms.seat_count": 1 if room == "single" else {"$gt": 1}})
+    filters.extend(amenity_query(amenity) for amenity in set(amenities))
     # Text filters run in the database so skip/limit paginate the filtered results.
     if university and university.strip():
         pattern = {"$regex": re.escape(university.strip()), "$options": "i"}
@@ -97,24 +121,35 @@ async def search_listings(
             {"university_names": pattern},
         ]})
 
-    query = Listing.find(*filters).sort(-Listing.created_at)
-    if campus is None:
+    query = Listing.find(*filters).sort(DATABASE_SORTS.get(sort, NEWEST_FIRST))
+    if campus is None and min_rating is None and sort != "rating":
         return await to_responses(await query.skip(skip).limit(limit).to_list())
 
-    # Distance comes from each listing's pin or area, so sort here; fine for the city-sized catalogue UniNest serves.
-    placed = []
-    for item in await query.to_list():
-        point = listing_point(item.area, item.pin)
-        if point is None:
-            continue
-        metres = distance_m(campus["lat"], campus["lng"], point[0], point[1])
-        if within_km is None or metres <= within_km * 1000:
-            placed.append((metres, item))
-    placed.sort(key=lambda pair: pair[0])  # stable, so equal distances stay newest first
-    page = placed[skip:skip + limit]
-    responses = await to_responses([item for _, item in page])
-    for response, (metres, _) in zip(responses, page):
-        response.distance_m = int(round(metres, -1))
+    # Distances and ratings aren't stored on listings, so those searches finish here; fine for the
+    # city-sized catalogue UniNest serves. Python's sorts are stable, so ties keep the order above.
+    items = await query.to_list()
+    metres: dict[str, float] = {}
+    if campus is not None:
+        for item in items:
+            point = listing_point(item.area, item.pin)
+            if point is not None:
+                metres[str(item.id)] = distance_m(campus["lat"], campus["lng"], point[0], point[1])
+        furthest = float("inf") if within_km is None else within_km * 1000
+        items = [item for item in items if str(item.id) in metres and metres[str(item.id)] <= furthest]
+        if sort is None:
+            items.sort(key=lambda item: metres[str(item.id)])
+    ratings = None
+    if min_rating is not None or sort == "rating":
+        ratings = await rating_summaries(str(item.id) for item in items)
+        if min_rating is not None:
+            items = [item for item in items if ratings.get(str(item.id), (0, 0))[0] >= min_rating]
+        if sort == "rating":
+            # More reviews win a tie, and places without any come last.
+            items.sort(key=lambda item: ratings.get(str(item.id), (0, 0)), reverse=True)
+    responses = await to_responses(items[skip:skip + limit], ratings)
+    for response in responses:
+        if response.id in metres:
+            response.distance_m = int(round(metres[response.id], -1))
     return responses
 
 

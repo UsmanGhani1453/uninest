@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Sorting and filters — 2026-12-22
+
+- Search results can be sorted by newest, price (either way) or rating, and by distance when a university is chosen. Places without reviews come last when sorting by rating.
+- A Filters panel narrows results by single or shared room, student rating and ten amenities. Changes apply straight away.
+- Owners type amenities freely, so filters match meaning rather than spelling: "wi-fi" and "Internet" both count as WiFi, and "No parking" doesn't count as parking. The patterns are in `backend/app/services/amenities.py`.
+- API: `GET /listings` accepts `sort`, `room`, `min_rating` and repeated `amenities`.
+
 ## Password reset by email — 2026-12-22
 
 - "Forgot your password?" on the sign-in and profile pages emails a link to choose a new password. A link works once, for one hour; at most one email a minute and five an hour go to an account.
