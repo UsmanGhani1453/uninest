@@ -11,6 +11,12 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Unanswered booking requests close — 2026-12-22
+
+- A booking request the owner hasn't answered after 7 days closes by itself, with the new status `expired`. The student and owner each get a notification, and the student can ask again.
+- Pending requests show when they close, to both sides. Approved bookings are never closed this way.
+- The API checks at startup and every 10 minutes while it runs. Running several copies is safe: each request is closed, and its notifications sent, only once. Change the limit with `BOOKING_REQUEST_DAYS`.
+
 ## Sorting and filters — 2026-12-22
 
 - Search results can be sorted by newest, price (either way) or rating, and by distance when a university is chosen. Places without reviews come last when sorting by rating.

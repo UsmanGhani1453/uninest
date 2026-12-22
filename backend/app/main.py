@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from beanie import init_beanie
@@ -10,6 +11,7 @@ from pymongo import AsyncMongoClient
 from app.core.config import settings
 from app.models import Booking, Listing, Notification, PasswordReset, Review, User
 from app.routers import admin, areas, auth, bookings, listings, notifications, reviews
+from app.services.booking_expiry import keep_closing_unanswered_requests
 
 UPLOAD_PATH = Path(settings.UPLOAD_DIR)
 UPLOAD_PATH.mkdir(parents=True, exist_ok=True)
@@ -29,7 +31,11 @@ async def lifespan(app: FastAPI):
         document_models=[User, Listing, Booking, Review, Notification, PasswordReset],
     )
     app.state.mongo_client = client
+    expiry_task = asyncio.create_task(keep_closing_unanswered_requests(client))
     yield
+    expiry_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await expiry_task
     await client.close()
 
 

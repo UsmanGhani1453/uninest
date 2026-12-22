@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon'
 import { NearbyPlaces } from '../components/NearbyPlaces'
 import { PhotoGallery } from '../components/PhotoGallery'
 import { ListingReviews, RatingBadge } from '../components/Reviews'
-import { localDateString, messageOf, money, plural } from '../format'
+import { dateAndTime, localDateString, messageOf, money, plural } from '../format'
 
 // The map library is large, so it loads only when a map is shown.
 const ListingMap = lazy(() => import('../components/ListingMap'))
@@ -64,14 +64,14 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
     setLoading(true)
     clearError()
     try {
-      await api.createBooking(session.token, {
+      const booking = await api.createBooking(session.token, {
         listing_id: listing.id,
         move_in_date: String(data.get('move_in_date')),
         duration_months: Number(data.get('duration_months')),
         student_message: String(data.get('student_message') ?? ''),
       })
       goTo('student')
-      showNotice('Booking request sent to the property owner.')
+      showNotice(`Booking request sent. ${booking.expires_at ? `The owner has until ${dateAndTime(booking.expires_at)} to answer.` : ''}`.trim())
     } catch (error) {
       showError(messageOf(error, 'Unable to send the booking request.'))
     } finally {

@@ -14,6 +14,7 @@ from app.models.notification import Notification
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
+from app.services.booking_expiry import request_expires_at
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -120,6 +121,8 @@ def booking_dict(
         "cancelled_at": item.cancelled_at, "cancelled_by": item.cancelled_by,
         "student_message": item.student_message,
         "created_at": item.created_at,
+        # When the request closes if the owner doesn't answer.
+        "expires_at": request_expires_at(item) if item.status == "pending" else None,
         "listing_title": listing.title if listing else None,
         "has_review": has_review,
     }
@@ -342,7 +345,11 @@ async def update_booking_status(
                 else:
                     raise HTTPException(
                         status_code=409,
-                        detail="Rejected or cancelled bookings cannot be changed",
+                        detail=(
+                            "This request closed because it wasn't answered in time"
+                            if item.status == "expired"
+                            else "Rejected or cancelled bookings cannot be changed"
+                        ),
                     )
 
                 if payload.status == "approved":

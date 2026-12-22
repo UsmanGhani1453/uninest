@@ -13,6 +13,7 @@ class Notification(Document):
         "booking_approved",
         "booking_rejected",
         "booking_cancelled",
+        "booking_expired",
         "listing_approved",
         "listing_rejected",
     ]

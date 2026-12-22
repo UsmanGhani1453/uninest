@@ -93,12 +93,14 @@ export type Booking = {
   security_deposit_snapshot: number
   commission_rate_snapshot: number
   commission_amount_snapshot: number
-  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired'
   resolution_note: string | null
   cancelled_at: string | null
   cancelled_by: string | null
   student_message: string | null
   created_at: string
+  /** When a pending request closes if the owner hasn't answered; null once it isn't pending. */
+  expires_at: string | null
   listing_title: string | null
   has_review?: boolean
   // Only sent to the listing owner and admins.
@@ -115,7 +117,7 @@ export type Booking = {
 
 export type Notification = {
   id: string
-  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'listing_approved' | 'listing_rejected'
+  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected'
   title: string
   message: string
   booking_id: string | null

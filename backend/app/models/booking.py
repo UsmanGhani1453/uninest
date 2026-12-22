@@ -18,7 +18,7 @@ class Booking(Document):
     security_deposit_snapshot: float
     commission_rate_snapshot: float
     commission_amount_snapshot: float
-    status: Literal["pending", "approved", "rejected", "cancelled"] = "pending"
+    status: Literal["pending", "approved", "rejected", "cancelled", "expired"] = "pending"
     resolution_note: str | None = None
     cancelled_at: datetime | None = None
     cancelled_by: str | None = None
@@ -31,6 +31,7 @@ class Booking(Document):
             IndexModel([("listing_id", ASCENDING), ("status", ASCENDING)]),
             IndexModel([("student_id", ASCENDING), ("created_at", DESCENDING)]),
             IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)]),
+            IndexModel([("status", ASCENDING), ("created_at", ASCENDING)]),
             # A student may have only one open request per listing.
             IndexModel(
                 [("listing_id", ASCENDING), ("student_id", ASCENDING)],

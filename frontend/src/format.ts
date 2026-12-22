@@ -17,6 +17,11 @@ export function localDateString() {
   return `${today.getFullYear()}-${month}-${day}`
 }
 
+/** "29 December at 3:40 pm", in the reader's own time zone. */
+export function dateAndTime(value: string) {
+  return new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
+}
+
 export function messageOf(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
 }

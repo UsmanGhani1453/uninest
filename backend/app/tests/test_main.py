@@ -1,3 +1,4 @@
+import time
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from app.core.security import create_access_token
 from app.core.dependencies import get_current_user, get_optional_user
 from app.main import app
 from app.models.user import User
+from app.services.booking_expiry import close_unanswered_requests
 
 
 def test_health():
@@ -1530,3 +1532,83 @@ def test_search_filters_by_room_and_amenities_however_owners_type_them():
         assert search(amenities="attached_bath") == search(amenities="security") == {both}
         assert search(amenities=["wifi", "air_conditioning"], room="shared") == {both}
         assert search(amenities="parking") == set()
+
+
+def _request_seat(client: TestClient, listing_id: str, headers: dict) -> dict:
+    response = client.post(
+        "/api/v1/bookings",
+        json={
+            "listing_id": listing_id,
+            "move_in_date": (date.today() + timedelta(days=30)).isoformat(),
+            "duration_months": 1,
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _age_booking(booking_id: str, **age) -> None:
+    created_at = datetime.now(timezone.utc) - timedelta(**age)
+    _raw_collection("bookings").update_one(
+        {"_id": PydanticObjectId(booking_id)}, {"$set": {"created_at": created_at}}
+    )
+
+
+def test_unanswered_requests_close_after_seven_days():
+    with TestClient(app) as client:
+        owner_token, (old_id, new_id, approved_id) = _owner_with_verified_listings(client, [
+            {"title": "Ignored place"}, {"title": "Recent place"}, {"title": "Approved place"},
+        ])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Waiting Student')}"}
+
+        def close():
+            return client.portal.call(close_unanswered_requests, app.state.mongo_client)
+
+        def news(headers):
+            items = client.get("/api/v1/notifications", headers=headers).json()["items"]
+            return [item["message"] for item in items if item["event_type"] == "booking_expired"]
+
+        old, recent, approved = (_request_seat(client, item, student) for item in (old_id, new_id, approved_id))
+        wait = datetime.fromisoformat(old["expires_at"]) - datetime.fromisoformat(old["created_at"])
+        assert wait == timedelta(days=7)
+        status_path = "/api/v1/bookings/{}/status"
+        client.patch(status_path.format(approved["id"]), json={"status": "approved"}, headers=owner)
+        assert close() == 0
+
+        _age_booking(old["id"], days=7, minutes=1)
+        _age_booking(recent["id"], days=6, hours=23)
+        _age_booking(approved["id"], days=30)
+        assert close() == 1
+        assert close() == 0  # and nobody is told twice
+
+        mine = {item["id"]: item for item in client.get("/api/v1/bookings/mine", headers=student).json()}
+        assert {key: item["status"] for key, item in mine.items()} == {
+            old["id"]: "expired", recent["id"]: "pending", approved["id"]: "approved",
+        }
+        assert mine[old["id"]]["resolution_note"] == "Closed because the owner didn't answer within 7 days."
+        assert mine[old["id"]]["expires_at"] is None and "owner_email" not in mine[old["id"]]
+        for headers in (student, owner):
+            (message,) = news(headers)
+            assert "Ignored place" in message and "7 days" in message
+
+        for headers, status in ((owner, "approved"), (owner, "rejected"), (student, "cancelled")):
+            late = client.patch(status_path.format(old["id"]), json={"status": status}, headers=headers)
+            assert late.status_code == 409 and "answered in time" in late.json()["detail"]
+        assert _request_seat(client, old_id, student)["status"] == "pending"  # can ask again
+
+
+def test_overdue_requests_close_when_the_app_starts():
+    with TestClient(app) as client:
+        _, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Waiting Student')}"}
+        booking = _request_seat(client, listing_id, student)
+        _age_booking(booking["id"], days=8)
+    with TestClient(app) as client:
+        for _ in range(50):
+            status = client.get("/api/v1/bookings/mine", headers=student).json()[0]["status"]
+            if status == "expired":
+                break
+            time.sleep(0.1)
+        assert status == "expired"

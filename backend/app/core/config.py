@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     BOOKING_COMMISSION_RATE: float = 0.20
+    # Owners have this long to answer a request before it closes by itself.
+    BOOKING_REQUEST_DAYS: int = Field(default=7, ge=1)
     UPLOAD_DIR: str = "uploads"
     # Where links in emails point; blank means the first of FRONTEND_ORIGINS.
     FRONTEND_URL: str = ""
