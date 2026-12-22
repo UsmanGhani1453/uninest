@@ -13,6 +13,7 @@ from app.routers.bookings import stay_end_date
 from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
 from app.models.saved_place import SavedPlace
+from app.services.accounts import suspended_owner_ids
 from app.services.amenities import AmenityFilter, amenity_query
 from app.services.areas import distance_m, find_area, find_university, listing_point, nearby_places
 from app.services.attempts import Limit, count_attempt
@@ -100,6 +101,7 @@ async def search_listings(
         Listing.is_verified == True,
         Listing.is_rejected != True,
         {"rooms.0": {"$exists": True}},
+        {"owner_id": {"$nin": await suspended_owner_ids()}},
     ]
     if area and area.strip():
         # Case-insensitive and partial, so "johar" finds "Johar Town".
@@ -183,7 +185,7 @@ async def get_listing(listing_id: str, user: User | None = Depends(get_optional_
     if not item:
         raise HTTPException(status_code=404, detail="Listing not found")
     can_preview = user is not None and (user.role == "admin" or (user.role == "owner" and item.owner_id == str(user.id)))
-    if not item.is_public and not can_preview:
+    if not can_preview and (not item.is_public or item.owner_id in await suspended_owner_ids()):
         raise HTTPException(status_code=404, detail="Listing not found")
     (response,) = await to_responses([item])
     return response

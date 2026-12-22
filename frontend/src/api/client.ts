@@ -149,15 +149,24 @@ export type Conversation = {
 }
 
 export type ReportReason = 'scam' | 'abusive' | 'spam' | 'other'
-type ReportPerson = { name: string; email: string; role: User['role'] }
+
+export type AdminAccount = {
+  id: string
+  name: string
+  email: string
+  role: User['role']
+  is_suspended: boolean
+  suspended_at: string | null
+  suspension_reason: string | null
+}
 
 export type AdminReport = {
   id: string
   reason: ReportReason
   details: string | null
   created_at: string
-  reporter: ReportPerson | null
-  reported: ReportPerson | null
+  reporter: AdminAccount | null
+  reported: AdminAccount | null
   listing_title: string | null
 }
 
@@ -341,4 +350,11 @@ export const api = {
     request<ReportedMessage[]>(`/admin/reports/${encodeURIComponent(id)}/messages`, { token }),
   handleReport: (token: string, id: string) =>
     request<void>(`/admin/reports/${encodeURIComponent(id)}/handled`, { method: 'PATCH', token }),
+  /** Accounts matching a name or email; the suspended ones for an empty query. */
+  accounts: (token: string, query: string) =>
+    request<AdminAccount[]>(`/admin/accounts?${new URLSearchParams({ q: query })}`, { token }),
+  suspendAccount: (token: string, id: string, reason: string) =>
+    request<{ open_bookings: number }>(`/admin/accounts/${encodeURIComponent(id)}/suspension`, { method: 'PUT', token, body: { reason } }),
+  restoreAccount: (token: string, id: string) =>
+    request<void>(`/admin/accounts/${encodeURIComponent(id)}/suspension`, { method: 'DELETE', token }),
 }

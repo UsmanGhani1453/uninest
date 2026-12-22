@@ -267,3 +267,77 @@ def test_admins_can_read_a_conversation_only_while_it_is_reported():
         assert client.get(messages, headers=admin).status_code == 404
         # A new problem can be reported again.
         assert client.post(f"{path}/report", json=report, headers=owner).status_code == 204
+
+
+def test_suspending_an_owner_hides_everything_until_restored(sent_emails):
+    with TestClient(app) as client:
+        admin = _admin(client)
+        owner, student, (first, second) = _people(client, [{"title": "First place"}, {"title": "Second place"}])
+        me = client.get(f"{API}/auth/me", headers=owner).json()
+        waiting = _request_seat(client, first, student)
+        client.put(f"{API}/saved/{second}", headers=student)
+        conversation = _start(client, student, "Hello", listing_id=first).json()
+        path = f"{API}/admin/accounts/{me['id']}/suspension"
+
+        def seen():
+            return (
+                len(client.get(f"{API}/listings").json()),
+                client.get(f"{API}/listings/{second}").status_code,
+                len(client.get(f"{API}/saved", headers=student).json()["listings"]),
+                client.get(f"{API}/conversations", headers=student).json()[0]["can_reply"],
+            )
+
+        def sign_in():
+            return client.post(f"{API}/auth/login", json={"email": me["email"], "password": "SecurePass123!"})
+
+        assert seen() == (2, 200, 1, True)
+        for headers in (owner, student):
+            assert client.put(path, json={"reason": "Asked for money"}, headers=headers).status_code == 403
+            assert client.get(f"{API}/admin/accounts", headers=headers).status_code == 403
+        assert client.put(path, json={"reason": "  x  "}, headers=admin).status_code == 422
+        assert client.put(path, json={"reason": "Asked for money"}, headers=admin).json() == {"open_bookings": 1}
+
+        assert seen() == (0, 404, 0, False)
+        assert client.get(f"{API}/auth/me", headers=owner).status_code == 401
+        assert sign_in().status_code == 403 and "suspended" in sign_in().json()["detail"]
+        assert client.get(f"{API}/listings/{second}", headers=admin).status_code == 200
+        body = {"listing_id": second, "move_in_date": "2099-01-01", "duration_months": 1}
+        assert client.post(f"{API}/bookings", json=body, headers=student).status_code == 404
+        assert client.put(f"{API}/saved/{first}", headers=student).status_code == 404
+        thread = f"{API}/conversations/{conversation['id']}/messages"
+        assert client.post(thread, json={"text": "Hello?"}, headers=student).status_code == 409
+        status = f"{API}/bookings/{waiting['id']}/status"
+        assert client.patch(status, json={"status": "approved"}, headers=admin).status_code == 409
+        before = len(sent_emails)
+        client.post(f"{API}/auth/forgot-password", json={"email": me["email"]})
+        assert len(sent_emails) == before
+
+        (listed,) = client.get(f"{API}/admin/accounts", headers=admin).json()
+        assert listed["id"] == me["id"] and listed["suspension_reason"] == "Asked for money"
+
+        assert client.delete(path, headers=admin).status_code == 204
+        assert client.get(f"{API}/admin/accounts", headers=admin).json() == []
+        assert seen() == (2, 200, 1, True)
+        assert client.get(f"{API}/auth/me", headers=owner).status_code == 401  # the old sign-in stays ended
+        assert sign_in().status_code == 200
+
+
+def test_suspended_students_and_finding_accounts():
+    with TestClient(app) as client:
+        admin = _admin(client)
+        owner, student, (listing_id,) = _people(client)
+        waiting = _request_seat(client, listing_id, student)
+        found = client.get(f"{API}/admin/accounts", params={"q": "ayesha k"}, headers=admin).json()
+        assert [(item["name"], item["role"], item["is_suspended"]) for item in found] == [("Ayesha Khan", "student", False)]
+        assert client.get(f"{API}/admin/accounts", params={"q": ".*"}, headers=admin).json() == []
+        path = f"{API}/admin/accounts/{found[0]['id']}/suspension"
+        assert client.put(path, json={"reason": "Fake account"}, headers=admin).status_code == 200
+        status = f"{API}/bookings/{waiting['id']}/status"
+        assert client.patch(status, json={"status": "approved"}, headers=owner).status_code == 409
+        assert client.patch(status, json={"status": "rejected"}, headers=owner).status_code == 200
+
+        (own,) = client.get(f"{API}/admin/accounts", params={"q": "Site Admin"}, headers=admin).json()
+        for action in (client.delete(f"{API}/admin/accounts/{own['id']}/suspension", headers=admin),
+                       client.put(f"{API}/admin/accounts/{own['id']}/suspension", json={"reason": "Oops oops"}, headers=admin)):
+            assert action.status_code == 403
+        assert client.delete(f"{API}/admin/accounts/nonsense/suspension", headers=admin).status_code == 404

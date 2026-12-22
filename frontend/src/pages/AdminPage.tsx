@@ -4,6 +4,7 @@ import type { AdminReport, Booking, Listing } from '../api/client'
 import type { Session } from '../app-context'
 import { useApp } from '../app-context'
 import { useBookingStatusUpdater } from '../booking-actions'
+import { AccountsPanel } from '../components/AccountsPanel'
 import { BookingCard } from '../components/BookingCard'
 import { Icon } from '../components/Icon'
 import { ReportsPanel } from '../components/ReportsPanel'
@@ -99,7 +100,8 @@ export function AdminPage({ session }: { session: Session }) {
             </div>
           </article>
         ))}</div>}
-      <ReportsPanel token={session.token} reports={reports} onHandled={reload} />
+      <ReportsPanel token={session.token} reports={reports} onChanged={reload} />
+      <AccountsPanel token={session.token} reloadKey={reloadKey} onChanged={reload} />
       <section className="panel admin-bookings-panel">
         <div className="panel-heading"><h2>All bookings <span className="count-badge">{bookings.length}</span></h2></div>
         <p className="muted">Admins can cancel bookings at any time. Cancelling an approved booking releases its seat for the requested dates; no payment or refund is processed.</p>

@@ -11,13 +11,19 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Suspend an account — 2026-12-23
+
+- Admins can suspend a student or owner, from a report or from the new Accounts section, and restore them later. A reason is needed; only admins see it.
+- A suspended person is signed out at once and can't sign in or reset their password. An owner's listings disappear from the site, including from saved places, and come back when the account is restored.
+- Bookings and requests don't change by themselves. The admin is told how many are open and can cancel them under All bookings. Requests involving a suspended person can't be approved.
+- Suspending doesn't stop someone from signing up again with another email address.
+
 ## Report and block in messages — 2026-12-23
 
 - Either person in a conversation can report it, with a reason. Admins get a notification, not an email, and see it under "Reported conversations" on the admin page.
 - Admins can read a conversation only while a report about it is open. The reported person isn't told.
 - Either person can block the other, and undo it. While blocked, neither can message the other, and the student can't request a seat at any of that owner's places. Current bookings and requests don't change.
 - The blocked person sees only that they can't reply, not why.
-- There is no button to suspend an account yet.
 
 ## Saved places, messages, UMT and easier backups — 2026-12-23
 

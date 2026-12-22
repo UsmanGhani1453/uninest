@@ -89,7 +89,7 @@ async def authenticate(email: str, password: str, request: Request) -> User:
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     await forgive(counted)  # only wrong passwords count
     if not user.is_active:
-        raise HTTPException(status_code=403, detail="This account is disabled")
+        raise HTTPException(status_code=403, detail="This account has been suspended.")
     return user
 
 

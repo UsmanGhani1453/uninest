@@ -1,17 +1,21 @@
-from datetime import datetime, timezone
+import re
+from datetime import date, datetime, timezone
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from beanie import PydanticObjectId
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.core.dependencies import require_roles
+from app.models.booking import Booking
 from app.models.conversation import Conversation, Message
 from app.models.listing import Listing
 from app.models.notification import Notification
 from app.models.safety import Report
-from app.routers.bookings import documents_by_id
+from app.routers.bookings import documents_by_id, stay_end_date
 from app.schemas.listing import ListingResponse
 from app.models.user import User
+from app.services.accounts import suspended_owner_ids
 
 router = APIRouter(prefix="/admin", tags=["administration"])
 
@@ -25,6 +29,8 @@ async def pending_listings(_: User = Depends(require_roles("admin"))):
     items = await Listing.find(
         Listing.is_verified == False,
         Listing.is_rejected != True,
+        # A suspended owner's listings wait until the account is restored.
+        {"owner_id": {"$nin": await suspended_owner_ids()}},
     ).sort(-Listing.created_at).to_list()
     return [
         {
@@ -139,8 +145,20 @@ async def reject_listing(
     }
 
 
+def account_dict(user: User) -> dict:
+    return {
+        "id": str(user.id),
+        "name": user.full_name,
+        "email": user.email,
+        "role": user.role,
+        "is_suspended": not user.is_active,
+        "suspended_at": user.suspended_at,
+        "suspension_reason": user.suspension_reason,
+    }
+
+
 def _person(user: User | None) -> dict | None:
-    return {"name": user.full_name, "email": user.email, "role": user.role} if user else None
+    return account_dict(user) if user else None
 
 
 @router.get("/reports")
@@ -196,3 +214,60 @@ async def handle_report(report_id: str, user: User = Depends(require_roles("admi
     item.handled_by = str(user.id)
     item.handled_at = datetime.now(timezone.utc)
     await item.save()
+
+
+class Suspension(BaseModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
+
+
+@router.get("/accounts")
+async def find_accounts(q: str = "", _: User = Depends(require_roles("admin"))) -> list[dict]:
+    """Accounts whose name or email contains `q`; without it, the suspended ones."""
+    if q.strip():
+        pattern = {"$regex": re.escape(q.strip()), "$options": "i"}
+        users = await User.find({"$or": [{"full_name": pattern}, {"email": pattern}]}).sort(+User.full_name).limit(20).to_list()
+    else:
+        users = await User.find(User.is_active == False).sort(-User.suspended_at).to_list()  # noqa: E712
+    return [account_dict(user) for user in users]
+
+
+async def _account(account_id: str) -> User:
+    account = await User.get(account_id) if PydanticObjectId.is_valid(account_id) else None
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    if account.role == "admin":
+        raise HTTPException(status_code=403, detail="Admin accounts can't be suspended here.")
+    return account
+
+
+@router.put("/accounts/{account_id}/suspension")
+async def suspend_account(account_id: str, payload: Suspension, user: User = Depends(require_roles("admin"))) -> dict:
+    """Sign the person out, keep them out and hide their listings. Bookings stay as they are."""
+    account = await _account(account_id)
+    if account.is_active:
+        await account.update({
+            "$set": {
+                "is_active": False,
+                "suspended_at": datetime.now(timezone.utc),
+                "suspended_by": str(user.id),
+                "suspension_reason": payload.reason,
+            },
+            # So that old sign-ins don't come back if the account is restored.
+            "$inc": {"token_version": 1},
+        })
+    bookings = await Booking.find(
+        {f"{account.role}_id": str(account.id), "status": {"$in": ["pending", "approved"]}}
+    ).to_list()
+    return {
+        "open_bookings": sum(
+            booking.status == "pending"
+            or stay_end_date(booking.move_in_date, booking.duration_months) > date.today()
+            for booking in bookings
+        )
+    }
+
+
+@router.delete("/accounts/{account_id}/suspension", status_code=204)
+async def restore_account(account_id: str, _: User = Depends(require_roles("admin"))) -> None:
+    account = await _account(account_id)
+    await account.set({"is_active": True, "suspended_at": None, "suspended_by": None, "suspension_reason": None})

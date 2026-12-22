@@ -93,6 +93,10 @@ This is a conceptual starting point, not a finalized schema. Final entities depe
 - text
 - created_at
 
+### users: suspension fields
+- is_active (false while suspended)
+- suspended_at / suspended_by / suspension_reason
+
 ### blocks
 - id
 - blocker_id

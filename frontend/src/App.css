@@ -1749,6 +1749,31 @@ p.sign-in-prompt,
   margin: -8px 0 16px;
 }
 
+.account-search {
+  display: flex;
+  gap: 12px;
+}
+
+.account-search input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.account-list-title {
+  margin: 20px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.account-email {
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer {

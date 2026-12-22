@@ -9,6 +9,7 @@ from app.models.saved_place import SavedPlace
 from app.models.user import User
 from app.routers.bookings import documents_by_id
 from app.routers.listings import to_responses
+from app.services.accounts import suspended_owner_ids
 
 router = APIRouter(prefix="/saved", tags=["saved places"])
 
@@ -21,14 +22,15 @@ async def saved_places(user: User = Depends(require_roles("student"))) -> dict:
     saved = await SavedPlace.find(SavedPlace.student_id == str(user.id)).sort(-SavedPlace.created_at).to_list()
     found = await documents_by_id(Listing, (item.listing_id for item in saved))
     listings = [found[item.listing_id] for item in saved if item.listing_id in found]
-    public = [listing for listing in listings if listing.is_public]
+    suspended = await suspended_owner_ids()
+    public = [listing for listing in listings if listing.is_public and listing.owner_id not in suspended]
     return {"listings": await to_responses(public), "unavailable_count": len(listings) - len(public)}
 
 
 @router.put("/{listing_id}", status_code=204)
 async def save_place(listing_id: str, user: User = Depends(require_roles("student"))) -> None:
     listing = await Listing.get(listing_id) if PydanticObjectId.is_valid(listing_id) else None
-    if not listing or not listing.is_public:
+    if not listing or not listing.is_public or listing.owner_id in await suspended_owner_ids():
         raise HTTPException(status_code=404, detail="This place isn't available any more.")
     place = {"student_id": str(user.id), "listing_id": str(listing.id)}
     if (

@@ -14,6 +14,7 @@ from app.models.notification import Notification
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
+from app.services.accounts import suspended_owner_ids
 from app.services.after_reply import do_after_reply
 from app.services.blocks import is_blocked_between
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
@@ -196,6 +197,7 @@ async def create_booking(
         or not listing.is_available
         or not listing.is_verified
         or listing.is_rejected
+        or listing.owner_id in await suspended_owner_ids()
     ):
         raise HTTPException(status_code=404, detail="Verified available listing not found")
     if listing.owner_id == str(user.id):
@@ -366,6 +368,13 @@ async def update_booking_status(
                     )
 
                 if payload.status == "approved":
+                    for person_id, who in ((item.student_id, "student"), (item.owner_id, "owner")):
+                        person = await User.get(PydanticObjectId(person_id), session=mongo_session)
+                        if person and not person.is_active:
+                            raise HTTPException(
+                                status_code=409,
+                                detail=f"The {who}'s account is suspended, so this request can't be approved.",
+                            )
                     listing = await Listing.get(item.listing_id, session=mongo_session)
                     if (
                         not listing
