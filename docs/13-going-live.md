@@ -28,11 +28,11 @@ Without your own domain, some emails will land in spam.
    | Name | Value |
    |---|---|
    | `MONGODB_URL` | The connection string from step 1 |
-   | `FRONTEND_ORIGINS` | `https://uninest.onrender.com` |
+   | `FRONTEND_ORIGINS` | `https://uninest-lahore.onrender.com` |
    | `SMTP_USERNAME` | The Brevo SMTP login |
    | `SMTP_PASSWORD` | The Brevo SMTP key |
    | `EMAIL_FROM` | `UniNest <the address you verified>` |
-   | `VITE_API_BASE_URL` | `https://uninest-api.onrender.com/api/v1` |
+   | `VITE_API_BASE_URL` | `https://uninest-lahore-api.onrender.com/api/v1` |
 
 4. When both services exist, check their real addresses at the top of their pages. If a name was taken, Render adds letters to it. In that case:
    - On the API, correct `FRONTEND_ORIGINS` under **Environment**.

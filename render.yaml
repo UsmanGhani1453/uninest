@@ -2,7 +2,7 @@
 # Values marked "sync: false" are typed into Render, never saved here.
 services:
   - type: web
-    name: uninest-api
+    name: uninest-lahore-api
     runtime: python
     plan: free
     region: singapore
@@ -41,7 +41,7 @@ services:
         sync: false
 
   - type: web
-    name: uninest
+    name: uninest-lahore
     runtime: static
     rootDir: frontend
     buildCommand: npm ci --include=dev && npm run build
