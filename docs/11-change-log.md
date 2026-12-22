@@ -11,6 +11,13 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Photo gallery, owner contact, phone numbers and listing news — 2026-12-22
+
+- Listing pages show up to five photos and open all of them in a full-screen viewer (arrow keys, Escape); phones show one photo and a button for the rest.
+- Students see the owner's name, email and phone in My bookings while their booking is approved, and not before.
+- Sign-up asks for a phone number: required in the form for owners, optional for students. The API checks its format but still accepts accounts without one.
+- Owners are notified when an admin approves their listing or asks for changes. Notifications about a listing have no `booking_id`.
+
 ## Owners can preview their listing — 2026-12-21
 
 - Owners can open their own listing's page while it's under review, has changes requested or is marked unavailable, from a new Preview button on their dashboard. Admins can preview any listing from the review page.

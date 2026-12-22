@@ -1,6 +1,19 @@
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
+
+
+def _check_phone(value: str | None) -> str | None:
+    value = (value or "").strip()
+    if not value:
+        return None
+    if not re.fullmatch(r"\+?[0-9 ()-]+", value) or not 7 <= len(re.sub(r"\D", "", value)) <= 15:
+        raise ValueError("Enter a valid phone number, for example 0300 1234567")
+    return value
+
+
+Phone = Annotated[str | None, Field(max_length=30), AfterValidator(_check_phone)]
 
 
 class RegisterRequest(BaseModel):
@@ -9,7 +22,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: Literal["student", "owner"] = "student"
-    phone: str | None = None
+    phone: Phone = None
 
 
 class LoginRequest(BaseModel):

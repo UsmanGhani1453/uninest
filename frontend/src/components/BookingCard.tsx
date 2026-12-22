@@ -31,6 +31,13 @@ export function BookingCard({ booking, onChange, onReviewed, ownerView = false }
       </dl>
       {ownerView && booking.student_name && <p className="booking-student">Requested by <strong>{booking.student_name}</strong>{' · '}<a href={`mailto:${booking.student_email}`}>{booking.student_email}</a>{booking.student_phone && <>{' · '}<a href={`tel:${booking.student_phone}`}>{booking.student_phone}</a></>}</p>}
       {booking.status === 'approved' && booking.room_name && booking.seat_number && <p className="assigned-seat"><Icon name="bed" size={16} /> Assigned: {booking.room_name}, seat {booking.seat_number}</p>}
+      {!ownerView && booking.owner_email && (
+        <div className="owner-contact">
+          <strong>Contact the owner: {booking.owner_name}</strong>
+          <a href={`mailto:${booking.owner_email}`}>{booking.owner_email}</a>
+          {booking.owner_phone && <a href={`tel:${booking.owner_phone}`}>{booking.owner_phone}</a>}
+        </div>
+      )}
       {booking.resolution_note && <p className="review-note">{booking.resolution_note}</p>}
       {booking.status === 'cancelled' && booking.cancelled_at && <p className="muted">Cancelled on {booking.cancelled_at.slice(0, 10)}</p>}
       {booking.student_message && <p className="booking-message">“{booking.student_message}”</p>}

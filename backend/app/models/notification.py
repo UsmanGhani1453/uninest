@@ -13,10 +13,12 @@ class Notification(Document):
         "booking_approved",
         "booking_rejected",
         "booking_cancelled",
+        "listing_approved",
+        "listing_rejected",
     ]
     title: str
     message: str
-    booking_id: str
+    booking_id: str | None = None  # None for news about a listing itself
     listing_id: str
     is_read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

@@ -103,14 +103,18 @@ export type Booking = {
   student_name?: string
   student_email?: string
   student_phone?: string | null
+  // Only sent to the student, and only while the booking is approved.
+  owner_name?: string
+  owner_email?: string
+  owner_phone?: string | null
 }
 
 export type Notification = {
   id: string
-  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled'
+  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'listing_approved' | 'listing_rejected'
   title: string
   message: string
-  booking_id: string
+  booking_id: string | null
   listing_id: string
   is_read: boolean
   created_at: string
@@ -148,7 +152,9 @@ function errorMessage(body: ErrorBody, fallback: string) {
   if (Array.isArray(detail) && detail.length > 0) {
     return detail.map((issue: { loc?: unknown[]; msg?: string }) => {
       const field = issue.loc?.filter((part) => part !== 'body' && part !== 'query').join(' ')
-      return field ? `${field}: ${issue.msg ?? 'invalid value'}` : issue.msg ?? 'Invalid value'
+      // Our own validators' messages arrive as "Value error, …".
+      const message = issue.msg?.replace(/^Value error, /, '') ?? 'Invalid value'
+      return field ? `${field}: ${message}` : message
     }).join('; ')
   }
   return fallback
@@ -189,7 +195,7 @@ async function uploadImage(token: string, file: File): Promise<string> {
 }
 
 export const api = {
-  register: (data: { full_name: string; email: string; password: string; role: 'student' | 'owner' }) =>
+  register: (data: { full_name: string; email: string; password: string; role: 'student' | 'owner'; phone: string }) =>
     request<{ access_token: string; user: User }>('/auth/register', { method: 'POST', body: data }),
   login: (email: string, password: string) =>
     request<{ access_token: string; user: User }>('/auth/login', { method: 'POST', body: { email, password } }),

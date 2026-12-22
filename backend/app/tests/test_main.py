@@ -347,7 +347,9 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
             headers={"Authorization": f"Bearer {owner_token}"},
         )
         assert owner_notifications.status_code == 200, owner_notifications.text
-        assert owner_notifications.json()["unread_count"] == 1
+        # The listing's approval, then this request (newest first).
+        assert owner_notifications.json()["unread_count"] == 2
+        assert owner_notifications.json()["items"][1]["event_type"] == "listing_approved"
         request_notification = owner_notifications.json()["items"][0]
         assert request_notification["event_type"] == "booking_requested"
         assert request_notification["booking_id"] == first_data["id"]
@@ -377,7 +379,7 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
             "/api/v1/notifications",
             headers={"Authorization": f"Bearer {owner_token}"},
         )
-        assert owner_notification_state.json()["unread_count"] == 0
+        assert owner_notification_state.json()["unread_count"] == 1
 
         duplicate_request = client.post(
             "/api/v1/bookings",
@@ -1162,3 +1164,75 @@ def test_owner_and_admin_can_preview_an_unpublished_listing():
             headers=student,
         )
         assert booking.status_code == 404
+
+
+def test_owner_contact_is_shared_with_the_student_only_while_approved():
+    with TestClient(app) as client:
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Contact Student')}"}
+        created = client.post(
+            "/api/v1/bookings",
+            json={
+                "listing_id": listing_id,
+                "move_in_date": (date.today() + timedelta(days=30)).isoformat(),
+                "duration_months": 1,
+            },
+            headers=student,
+        ).json()
+        path = f"/api/v1/bookings/{created['id']}/status"
+
+        def mine():
+            return client.get("/api/v1/bookings/mine", headers=student).json()[0]
+
+        assert "owner_email" not in created and "owner_email" not in mine()
+        approved = client.patch(path, json={"status": "approved"}, headers=owner)
+        assert "owner_email" not in approved.json()  # the owner's own view has the student's details
+        assert mine()["owner_name"] == "Regression Owner"
+        assert mine()["owner_email"].startswith("owner.")
+        cancelled = client.patch(path, json={"status": "cancelled"}, headers=student)
+        assert cancelled.status_code == 200 and "owner_email" not in cancelled.json()
+        assert "owner_email" not in mine()
+
+
+def test_owner_is_notified_of_listing_review_decisions():
+    with TestClient(app) as client:
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        owner = {"Authorization": f"Bearer {owner_token}"}
+        admin = User(
+            id=PydanticObjectId(), full_name="Test Admin", email=f"admin.{uuid4()}@example.com",
+            password_hash="unused", role="admin",
+        )
+
+        def notifications():
+            return client.get("/api/v1/notifications", headers=owner).json()["items"]
+
+        assert [item["event_type"] for item in notifications()] == ["listing_approved"]
+        app.dependency_overrides[get_current_user] = lambda: admin
+        try:
+            client.patch(f"/api/v1/admin/listings/{listing_id}/verify")  # already public: no news
+            rejected = client.patch(
+                f"/api/v1/admin/listings/{listing_id}/reject", json={"reason": "Add clearer photos"}
+            )
+            assert rejected.status_code == 200, rejected.text
+        finally:
+            app.dependency_overrides.pop(get_current_user, None)
+        items = notifications()
+        assert sorted(item["event_type"] for item in items) == ["listing_approved", "listing_rejected"]
+        assert any("Add clearer photos" in item["message"] for item in items)
+        assert all(item["booking_id"] is None for item in items)
+
+
+def test_signup_phone_is_checked_and_optional():
+    with TestClient(app) as client:
+        def signup(phone):
+            return client.post("/api/v1/auth/register", json={
+                "full_name": "Phone Person", "email": f"phone.{uuid4()}@example.com",
+                "password": "SecurePass123!", "phone": phone,
+            })
+
+        assert signup(" 0300 1234567 ").json()["user"]["phone"] == "0300 1234567"
+        assert signup("+92 300-1234567").status_code == 201
+        assert signup("  ").json()["user"]["phone"] is None
+        for bad in ("call me", "123", "1" * 20):
+            assert signup(bad).status_code == 422, bad

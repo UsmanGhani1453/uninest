@@ -24,6 +24,7 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (session: Session) => voi
           email: String(data.get('email')),
           password: String(data.get('password')),
           role,
+          phone: String(data.get('phone') ?? ''),
         })
       onSignedIn({ token: result.access_token, user: result.user })
     } catch (error) {
@@ -58,6 +59,13 @@ export function AuthPage({ onSignedIn }: { onSignedIn: (session: Session) => voi
             <label>Full name<input name="full_name" autoComplete="name" minLength={2} maxLength={100} placeholder="Ayesha Khan" required /></label>
           </>}
           <label>Email<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>
+          {mode === 'register' && (
+            <label>
+              {role === 'owner' ? 'Phone number' : 'Phone number (optional)'}
+              <input name="phone" type="tel" autoComplete="tel" maxLength={30} placeholder="0300 1234567" required={role === 'owner'} />
+              <small>{role === 'owner' ? 'Students see this only after you approve their booking.' : 'Owners see this when you request a seat.'}</small>
+            </label>
+          )}
           <label>Password<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} maxLength={128} placeholder="At least 8 characters" required /></label>
           <button className="button button-primary button-wide button-large" disabled={loading}>{mode === 'login' ? 'Sign in' : 'Create account'}</button>
         </form>

@@ -100,8 +100,13 @@ def booking_dict(
     listing: Listing | None = None,
     student: User | None = None,
     has_review: bool = False,
+    owner: User | None = None,
 ) -> dict:
-    """Serialize a booking. Pass the student only for owner/admin views, which need contact details."""
+    """Serialize a booking.
+
+    Pass the student only for owner/admin views, and the owner only for the student's view: each
+    side gets the other's contact details, and students get the owner's only once approved.
+    """
     data = {
         "id": str(item.id), "listing_id": item.listing_id, "student_id": item.student_id,
         "owner_id": item.owner_id, "move_in_date": item.move_in_date,
@@ -122,6 +127,10 @@ def booking_dict(
         data["student_name"] = student.full_name
         data["student_email"] = student.email
         data["student_phone"] = student.phone
+    if owner is not None and item.status == "approved":
+        data["owner_name"] = owner.full_name
+        data["owner_email"] = owner.email
+        data["owner_phone"] = owner.phone
     return data
 
 
@@ -138,6 +147,9 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
     students = (
         await documents_by_id(User, (item.student_id for item in items)) if include_student else {}
     )
+    owners = (
+        {} if include_student else await documents_by_id(User, (item.owner_id for item in items))
+    )
     reviewed = {
         review.booking_id
         for review in await Review.find({"booking_id": {"$in": [str(item.id) for item in items]}}).to_list()
@@ -148,6 +160,7 @@ async def booking_dicts(items: list[Booking], include_student: bool) -> list[dic
             listings.get(item.listing_id),
             students.get(item.student_id) if include_student else None,
             has_review=str(item.id) in reviewed,
+            owner=owners.get(item.owner_id),
         )
         for item in items
     ]
@@ -425,7 +438,10 @@ async def update_booking_status(
                     if item.status == "approved":
                         event_type = "booking_approved"
                         recipients = [item.student_id, *admins]
-                        message = f"Your booking at {listing_title} was approved."
+                        message = (
+                            f"Your booking at {listing_title} was approved. "
+                            "The owner's contact details are now in My bookings."
+                        )
                     elif item.status == "rejected":
                         event_type = "booking_rejected"
                         recipients = [item.student_id, *admins]

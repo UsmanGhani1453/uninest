@@ -32,7 +32,7 @@ async def register(payload: RegisterRequest):
     user = User(
         full_name=payload.full_name,
         email=email,
-        phone=payload.phone.strip() if payload.phone else None,
+        phone=payload.phone,
         password_hash=hash_password(payload.password),
         role=payload.role,
     )

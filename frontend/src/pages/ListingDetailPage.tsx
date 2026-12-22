@@ -4,8 +4,8 @@ import { ApiError, api } from '../api/client'
 import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
-import { ListingCover } from '../components/ListingCover'
 import { NearbyPlaces } from '../components/NearbyPlaces'
+import { PhotoGallery } from '../components/PhotoGallery'
 import { ListingReviews, RatingBadge } from '../components/Reviews'
 import { localDateString, messageOf, money, plural } from '../format'
 
@@ -120,7 +120,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           <span><Icon name="pin" size={16} /> {listing.address}, {listing.area}, {listing.city}</span>
         </p>
       </div>
-      <div className="detail-image"><ListingCover listing={listing} detail /></div>
+      <PhotoGallery listing={listing} />
       <div className="detail-layout">
         <article className="detail-main">
           <div className="detail-summary">
@@ -167,7 +167,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
             : session
               ? <p className="sign-in-prompt">Only student accounts can request a seat.</p>
               : <div className="sign-in-prompt"><button className="button button-primary button-wide button-large" onClick={() => goTo('auth')}>Sign in to request a seat</button><p>Booking requests are for student accounts.</p></div>}
-          <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved.</p>
+          <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved. You’ll then see the owner’s contact details.</p>
         </aside>
       </div>
       {!preview && <div className="mobile-booking-bar">
