@@ -21,6 +21,7 @@ from app.services.blocks import is_blocked_between
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
 from app.services.email_confirmation import require_confirmed_email
 from app.services.payments import commission_is_due, payment_dict, payments_by_booking
+from app.services.samples import refuse_sample
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -207,6 +208,7 @@ async def create_booking(
         or listing.owner_id in await suspended_owner_ids()
     ):
         raise HTTPException(status_code=404, detail="Verified available listing not found")
+    refuse_sample(listing)
     if listing.owner_id == str(user.id):
         raise HTTPException(status_code=400, detail="You cannot book your own listing")
     if await is_blocked_between(str(user.id), listing.owner_id):

@@ -48,6 +48,8 @@ class Listing(Document):
     reviewed_by: str | None = None
     reviewed_at: datetime | None = None
     is_available: bool = True
+    # True for an example that isn't a real place. Never False: in sorting, None and a missing value are equal.
+    is_sample: Literal[True] | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     @property

@@ -17,7 +17,9 @@ export function ListingCard({ listing, campus = null, showDeposit = false }: {
     <article className="listing-card">
       <button className="listing-image" onClick={() => openListing(listing)} aria-label={`View ${listing.title}`} tabIndex={-1}>
         <ListingCover listing={listing} />
-        <span className="verified-chip"><Icon name="shield" size={14} /> Verified</span>
+        {listing.is_sample
+          ? <span className="verified-chip sample-chip">Sample, not a real place</span>
+          : <span className="verified-chip"><Icon name="shield" size={14} /> Verified</span>}
       </button>
       <SaveButton listing={listing} />
       <div className="listing-card-body">

@@ -95,7 +95,8 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
   const isOwner = session?.user.role === 'owner' && session.user.id === listing.owner_id
   const isAdmin = session?.user.role === 'admin'
   // Owners and admins see how the page looks to students, with a note on why it isn't public yet.
-  const preview = isOwner || isAdmin ? previewStatus(listing, isPublic) : null
+  const isSample = listing.is_sample === true
+  const preview = !isSample && (isOwner || isAdmin) ? previewStatus(listing, isPublic) : null
   const location = listing.location
 
   return (
@@ -113,12 +114,18 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           </div>
         </div>
       )}
+      {isSample && (
+        <div className="preview-banner preview-pending" role="note">
+          <Icon name="home" size={20} />
+          <div><strong>This is an example, not a real place</strong><p>It shows how a listing looks on UniNest. You can’t request a seat here.</p></div>
+        </div>
+      )}
       <div className="detail-heading">
         <div className="detail-title-row"><h1>{listing.title}</h1>{!preview && <SaveButton listing={listing} long />}</div>
         <p className="detail-subtitle">
           {listing.is_verified && <span className="verified-inline"><Icon name="shield" size={16} /> Verified</span>}
-          <a className="rating-link" href="#reviews" onClick={(event) => { event.preventDefault(); document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }) }}><RatingBadge listing={listing} long /></a>
-          <span><Icon name="pin" size={16} /> {listing.address}, {listing.area}, {listing.city}</span>
+          {!isSample && <a className="rating-link" href="#reviews" onClick={(event) => { event.preventDefault(); document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }) }}><RatingBadge listing={listing} long /></a>}
+          <span><Icon name="pin" size={16} /> {!isSample && `${listing.address}, `}{listing.area}, {listing.city}</span>
         </p>
       </div>
       <PhotoGallery listing={listing} />
@@ -139,7 +146,9 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           {location && (
             <div className="detail-block">
               <h2>Where you’ll be</h2>
-              <p className="muted location-note">{location.approximate
+              <p className="muted location-note">{isSample
+                ? `The map shows the centre of ${listing.area}. There is no real building.`
+                : location.approximate
                 ? `The map shows the centre of ${listing.area}, not the building itself. Distances are straight-line from there.`
                 : 'The pin is the building’s location, set by the owner. Distances are straight-line from it.'}</p>
               <Suspense fallback={<div className="listing-map listing-map-detail map-loading" />}>
@@ -149,12 +158,14 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
               <p className="data-credit">Places © OpenStreetMap contributors</p>
             </div>
           )}
-          <ListingReviews listing={listing} />
+          {!isSample && <ListingReviews listing={listing} />}
         </article>
         <aside className="booking-card" id="booking-card">
           <p className="booking-card-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
           {listing.security_deposit > 0 && <p className="booking-card-deposit">{money(listing.security_deposit)} security deposit</p>}
-          {preview
+          {isSample
+            ? <p className="sign-in-prompt">On a real listing, students request a seat here.</p>
+            : preview
             ? <p className="sign-in-prompt">{isPublic ? 'Students request seats here.' : 'Students will request seats here once the listing is public.'}</p>
             : session?.user.role === 'student'
             ? <form className="stacked-form" onSubmit={submitBooking}>
@@ -168,16 +179,16 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
             : session
               ? <p className="sign-in-prompt">Only student accounts can request a seat.</p>
               : <div className="sign-in-prompt"><button className="button button-primary button-wide button-large" onClick={() => goTo('auth')}>Sign in to request a seat</button><p>Booking requests are for student accounts.</p></div>}
-          {!preview && session?.user.role === 'student' && (
+          {!preview && !isSample && session?.user.role === 'student' && (
             <button
               className="button button-secondary button-wide message-button"
               onClick={() => openMessages({ listingId: listing.id, listingTitle: listing.title, studentId: session.user.id, name: 'The owner' })}
             ><Icon name="message" size={16} /> Message the owner</button>
           )}
-          <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved. You’ll then see the owner’s contact details.</p>
+          {!isSample && <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved. You’ll then see the owner’s contact details.</p>}
         </aside>
       </div>
-      {!preview && <div className="mobile-booking-bar">
+      {!preview && !isSample && <div className="mobile-booking-bar">
         <p><strong>{money(listing.rent_per_month)}</strong><span>per seat / month</span></p>
         <button className="button button-primary" onClick={() => document.getElementById('booking-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Request a seat</button>
       </div>}

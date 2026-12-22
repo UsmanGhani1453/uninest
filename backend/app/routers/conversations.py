@@ -22,6 +22,7 @@ from app.services.blocks import blocks_with, is_blocked_between
 from app.services.booking_emails import email_new_message
 from app.services.email_confirmation import require_confirmed_email
 from app.services.ratings import reviewer_name
+from app.services.samples import refuse_sample
 
 router = APIRouter(prefix="/conversations", tags=["messages"])
 
@@ -157,6 +158,7 @@ async def start_conversation(
         student_id = str(user.id)
         if not listing or not listing.is_public:
             raise HTTPException(status_code=404, detail="This place isn't available any more.")
+        refuse_sample(listing)
 
     pair = {"listing_id": str(listing.id), "student_id": student_id}
     conversation = await Conversation.find_one(pair)

@@ -135,15 +135,32 @@ DEMO_LISTINGS = [
 ]
 
 
-async def store_photo(name: str) -> str:
+async def store_photo(name: str, prefix: str) -> str:
     """Put a demo photo in the database once and return its public URL."""
-    stored_name = f"demo-{name}"
+    stored_name = f"{prefix}-{name}"
     if not await StoredImage.get(stored_name):
         photo = PHOTO_DIR / name
         await StoredImage(
             id=stored_name, content_type=CONTENT_TYPES[photo.suffix], content=photo.read_bytes()
         ).insert()
     return f"{UPLOAD_URL_PREFIX}{stored_name}"
+
+
+async def demo_listing(spec: dict, owner_id: str, photo_prefix: str = "demo") -> Listing:
+    """A verified listing, not saved yet, with its photo stored."""
+    rooms = [ListingRoom(name=name, seat_count=seats) for name, seats in spec["rooms"]]
+    copied = ("title", "description", "accommodation_type", "rent_per_month", "security_deposit",
+              "address", "area", "university_names", "amenities", "bathrooms")
+    return Listing(
+        **{key: spec[key] for key in copied},
+        image_urls=[await store_photo(spec["photo"], photo_prefix)],
+        bedrooms=len(rooms),
+        capacity=sum(room.seat_count for room in rooms),
+        rooms=rooms,
+        owner_id=owner_id,
+        is_verified=True,
+        reviewed_at=datetime.now(timezone.utc),
+    )
 
 
 async def seed(ask_password) -> tuple[bool, int]:
@@ -175,26 +192,7 @@ async def seed(ask_password) -> tuple[bool, int]:
         for spec in DEMO_LISTINGS:
             if await Listing.find_one(Listing.owner_id == owner_id, Listing.title == spec["title"]):
                 continue
-            rooms = [ListingRoom(name=name, seat_count=seats) for name, seats in spec["rooms"]]
-            await Listing(
-                title=spec["title"],
-                description=spec["description"],
-                accommodation_type=spec["accommodation_type"],
-                rent_per_month=spec["rent_per_month"],
-                security_deposit=spec["security_deposit"],
-                address=spec["address"],
-                area=spec["area"],
-                university_names=spec["university_names"],
-                amenities=spec["amenities"],
-                image_urls=[await store_photo(spec["photo"])],
-                bedrooms=len(rooms),
-                bathrooms=spec["bathrooms"],
-                capacity=sum(room.seat_count for room in rooms),
-                rooms=rooms,
-                owner_id=owner_id,
-                is_verified=True,
-                reviewed_at=datetime.now(timezone.utc),
-            ).insert()
+            await (await demo_listing(spec, owner_id)).insert()
             added += 1
         return created_owner, added
     finally:

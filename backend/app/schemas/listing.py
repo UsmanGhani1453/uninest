@@ -117,6 +117,8 @@ class ListingResponse(BaseModel):
     is_verified: bool
     is_available: bool
     is_rejected: bool = False
+    # An example, not a real place: it can't be requested, messaged about or saved.
+    is_sample: bool = False
     verification_note: str | None = None
     reviewed_at: str | None = None
     location: ListingLocation | None = None

@@ -10,6 +10,7 @@ from app.models.user import User
 from app.routers.bookings import documents_by_id
 from app.routers.listings import to_responses
 from app.services.accounts import suspended_owner_ids
+from app.services.samples import refuse_sample
 
 router = APIRouter(prefix="/saved", tags=["saved places"])
 
@@ -32,6 +33,7 @@ async def save_place(listing_id: str, user: User = Depends(require_roles("studen
     listing = await Listing.get(listing_id) if PydanticObjectId.is_valid(listing_id) else None
     if not listing or not listing.is_public or listing.owner_id in await suspended_owner_ids():
         raise HTTPException(status_code=404, detail="This place isn't available any more.")
+    refuse_sample(listing)
     place = {"student_id": str(user.id), "listing_id": str(listing.id)}
     if (
         not await SavedPlace.find_one(place)

@@ -97,6 +97,9 @@ This is a conceptual starting point, not a finalized schema. Final entities depe
 - is_active (false while suspended)
 - suspended_at / suspended_by / suspension_reason
 
+### listings: samples
+- is_sample (true for an example that isn't a real place, otherwise empty)
+
 ### blocks
 - id
 - blocker_id

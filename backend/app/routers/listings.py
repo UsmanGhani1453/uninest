@@ -19,6 +19,7 @@ from app.services.areas import distance_m, find_area, find_university, listing_p
 from app.services.attempts import Limit, count_attempt
 from app.services.email_confirmation import require_confirmed_email
 from app.services.ratings import RatingSummary, rating_summaries
+from app.services.samples import samples_are_hidden
 from app.services.storage import save_image
 from app.services.uploads import delete_unused_uploads
 
@@ -41,7 +42,10 @@ def to_response(item: Listing, rating: RatingSummary | None = None) -> ListingRe
         city=item.city, university_names=item.university_names, amenities=item.amenities,
         image_urls=item.image_urls, bedrooms=item.bedrooms, bathrooms=item.bathrooms,
         capacity=item.capacity, rooms=[room.model_dump() for room in item.rooms],
-        owner_id=item.owner_id, is_verified=item.is_verified,
+        owner_id=item.owner_id,
+        # Nobody checked a sample, so it never counts as verified.
+        is_verified=item.is_verified and not item.is_sample,
+        is_sample=bool(item.is_sample),
         is_available=item.is_available, is_rejected=item.is_rejected,
         verification_note=item.verification_note,
         reviewed_at=item.reviewed_at.isoformat() if item.reviewed_at else None,
@@ -65,9 +69,11 @@ ListingSort = Literal["newest", "price_low", "price_high", "rating"]
 
 # Ties end on the id, so a listing never repeats or goes missing between pages.
 NEWEST_FIRST = [("created_at", -1), ("_id", -1)]
+# Real places always come before samples.
+REAL_FIRST = ("is_sample", 1)
 DATABASE_SORTS = {
-    "price_low": [("rent_per_month", 1), *NEWEST_FIRST],
-    "price_high": [("rent_per_month", -1), *NEWEST_FIRST],
+    "price_low": [REAL_FIRST, ("rent_per_month", 1), *NEWEST_FIRST],
+    "price_high": [REAL_FIRST, ("rent_per_month", -1), *NEWEST_FIRST],
 }
 
 
@@ -103,6 +109,8 @@ async def search_listings(
         {"rooms.0": {"$exists": True}},
         {"owner_id": {"$nin": await suspended_owner_ids()}},
     ]
+    if await samples_are_hidden():
+        filters.append({"is_sample": {"$ne": True}})
     if area and area.strip():
         # Case-insensitive and partial, so "johar" finds "Johar Town".
         filters.append({"area": {"$regex": re.escape(area.strip()), "$options": "i"}})
@@ -128,7 +136,7 @@ async def search_listings(
             {"university_names": pattern},
         ]})
 
-    query = Listing.find(*filters).sort(DATABASE_SORTS.get(sort, NEWEST_FIRST))
+    query = Listing.find(*filters).sort(DATABASE_SORTS.get(sort, [REAL_FIRST, *NEWEST_FIRST]))
     if campus is None and min_rating is None and sort != "rating":
         return await to_responses(await query.skip(skip).limit(limit).to_list())
 
@@ -144,7 +152,7 @@ async def search_listings(
         furthest = float("inf") if within_km is None else within_km * 1000
         items = [item for item in items if str(item.id) in metres and metres[str(item.id)] <= furthest]
         if sort is None:
-            items.sort(key=lambda item: metres[str(item.id)])
+            items.sort(key=lambda item: (bool(item.is_sample), metres[str(item.id)]))
     ratings = None
     if min_rating is not None or sort == "rating":
         ratings = await rating_summaries(str(item.id) for item in items)
@@ -185,7 +193,11 @@ async def get_listing(listing_id: str, user: User | None = Depends(get_optional_
     if not item:
         raise HTTPException(status_code=404, detail="Listing not found")
     can_preview = user is not None and (user.role == "admin" or (user.role == "owner" and item.owner_id == str(user.id)))
-    if not can_preview and (not item.is_public or item.owner_id in await suspended_owner_ids()):
+    if not can_preview and (
+        not item.is_public
+        or item.owner_id in await suspended_owner_ids()
+        or (item.is_sample and await samples_are_hidden())
+    ):
         raise HTTPException(status_code=404, detail="Listing not found")
     (response,) = await to_responses([item])
     return response

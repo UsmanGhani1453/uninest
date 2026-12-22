@@ -89,6 +89,10 @@ Don't run `scripts.seed_demo` on the live database: its listings are fictional.
 2. Create an owner account, confirm it, add a listing with a photo and approve it as the admin.
 3. Request a place as the student, and check that both emails arrive.
 
+## Sample listings
+
+To show owners and students how the site looks before there are real places, double-click **Sample listings** in `C:\uninest` and choose 1. Choose 2 to remove them. They are clearly marked, can't be requested, and hide themselves once three real listings are public. Never run `scripts.seed_demo` on the live database: its listings look real.
+
 ## Backups
 
 The free database has **no automatic backups**. Save a copy regularly, for example weekly and before big changes: double-click **Back up UniNest** in `C:\uninest`.

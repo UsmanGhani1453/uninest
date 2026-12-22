@@ -44,6 +44,8 @@ export type Listing = {
   is_verified: boolean
   is_available: boolean
   is_rejected: boolean
+  /** An example, not a real place: it can't be requested, messaged about or saved. */
+  is_sample?: boolean
   verification_note: string | null
   reviewed_at: string | null
   created_at?: string

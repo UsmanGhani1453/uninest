@@ -11,6 +11,12 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Marked sample listings — 2026-12-23
+
+- Five sample listings can fill the site until there are real ones. Every card and page says "Sample, not a real place", without a Verified badge or an address.
+- Nobody can request a seat at a sample, message about it or save it. Real listings always come first in the list, and samples hide themselves once three real listings are public.
+- Double-click `Sample listings.cmd` to add them to the live site or remove them. Run `Back up UniNest.cmd` at least once before, because it saves the connection string.
+
 ## Payment tracking — 2026-12-23
 
 - Students still pay owners directly; no money goes through UniNest. Owners can now record the deposits and rent they receive for an approved booking.
