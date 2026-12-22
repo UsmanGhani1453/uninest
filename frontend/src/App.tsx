@@ -163,7 +163,7 @@ function App() {
           <div className="alerts">
             {error && <div className="alert alert-error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
             {notice && <div className="alert alert-success" role="status"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
-            {slowServer && <div className="alert alert-info" role="status"><span>The server is waking up. This can take about a minute.</span></div>}
+            {slowServer && <div className="alert alert-info" role="status"><span>This is taking longer than usual. Please wait a moment.</span></div>}
           </div>
           {session && !session.user.is_verified && session.user.role !== 'admin' && page !== 'confirm' && (
             <ConfirmEmailNotice key={session.user.id} session={session} onUserChange={updateUser} />

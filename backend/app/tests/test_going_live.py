@@ -1,7 +1,10 @@
 """Checks for running on a public server: photos, confirmed emails, attempt limits, settings and backups."""
 
 import asyncio
+import json
+import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -13,14 +16,16 @@ from pymongo.errors import DuplicateKeyError
 from app.core.config import Settings, settings
 from app.core.production import unsafe_settings
 from app.main import app
-from app.services import attempts
+from app.services import attempts, password_reset
 from app.services.uploads import delete_abandoned_uploads
 from app.tests.test_main import (
     PNG_BYTES,
+    _age_booking,
     _owner_with_verified_listings,
     _photo_exists,
     _raw_collection,
     _register,
+    _request_seat,
 )
 from scripts import backup
 
@@ -239,7 +244,7 @@ SAFE = {
     "ENVIRONMENT": "production",
     "JWT_SECRET": "k" * 44,
     "MONGODB_URL": "mongodb+srv://app:pass@cluster0.abc.mongodb.net/",
-    "FRONTEND_ORIGINS": "https://uninest.onrender.com/",
+    "FRONTEND_ORIGINS": "https://uninest-lahore.vercel.app/",
     "FRONTEND_URL": "",
     "SMTP_SECURITY": "starttls",
     "SMTP_USERNAME": "user",
@@ -253,13 +258,15 @@ SAFE = {
     ({"JWT_SECRET": "short"}, "JWT_SECRET"),
     ({"MONGODB_URL": "mongodb://localhost:27017/"}, "MONGODB_URL"),
     ({"MONGODB_URL": "mongodb+srv://app:<db_password>@cluster0.abc.mongodb.net/"}, "MONGODB_URL"),
-    ({"FRONTEND_ORIGINS": "http://uninest.onrender.com"}, "FRONTEND_ORIGINS"),
+    ({"FRONTEND_ORIGINS": "http://uninest-lahore.vercel.app"}, "FRONTEND_ORIGINS"),
     ({"FRONTEND_ORIGINS": "*"}, "FRONTEND_ORIGINS"),
     ({"FRONTEND_ORIGINS": ""}, "FRONTEND_ORIGINS"),
-    ({"FRONTEND_URL": "http://uninest.onrender.com"}, "FRONTEND_URL"),
+    ({"FRONTEND_URL": "http://uninest-lahore.vercel.app"}, "FRONTEND_URL"),
     ({"SMTP_SECURITY": "none"}, "SMTP_SECURITY"),
     ({"SMTP_PASSWORD": ""}, "SMTP_PASSWORD"),
     ({"EMAIL_FROM": "UniNest <no-reply@uninest.example>"}, "EMAIL_FROM"),
+    ({"SERVERLESS": True}, "CRON_SECRET"),
+    ({"SERVERLESS": True, "CRON_SECRET": "too-short"}, "CRON_SECRET"),
 ])
 def test_unsafe_production_settings_are_refused(change, expected):
     (problem,) = unsafe_settings(Settings(_env_file=None, **{**SAFE, **change}))
@@ -268,13 +275,92 @@ def test_unsafe_production_settings_are_refused(change, expected):
 
 def test_safe_and_local_settings_are_accepted(monkeypatch):
     live = Settings(_env_file=None, **SAFE)
-    assert unsafe_settings(live) == [] and live.frontend_origins_list == ["https://uninest.onrender.com"]
+    assert unsafe_settings(live) == [] and live.frontend_origins_list == ["https://uninest-lahore.vercel.app"]
     assert unsafe_settings(Settings(_env_file=None, ENVIRONMENT="local")) == []
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
     monkeypatch.setattr(settings, "JWT_SECRET", "short")
     with pytest.raises(RuntimeError, match="JWT_SECRET"):
         with TestClient(app):
             pass
+
+
+@pytest.fixture
+def serverless(monkeypatch):
+    """Behave as on a host that pauses the app after each reply, where nothing may be left for later."""
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("This would be left unfinished after the reply")
+
+    monkeypatch.setattr(settings, "SERVERLESS", True)
+    monkeypatch.setattr(settings, "CRON_SECRET", "c" * 32)
+    monkeypatch.setattr(password_reset, "QUIET_SECONDS", 1)
+    monkeypatch.setattr("fastapi.BackgroundTasks.add_task", refuse)
+    monkeypatch.setattr("app.main.follow_up_requests", refuse)
+
+
+def test_vercel_is_recognised(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    assert Settings(_env_file=None).SERVERLESS is True
+    monkeypatch.delenv("VERCEL")
+    assert Settings(_env_file=None).SERVERLESS is False
+
+
+def test_serverless_sends_emails_before_replying(serverless, sent_emails, confirmation_emails, monkeypatch):
+    with TestClient(app) as client:
+        owner_token, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Quick Student')}"}
+        assert len(confirmation_emails) >= 2
+        sent_emails.clear()
+        booking = _request_seat(client, listing_id, student)
+        answer = client.patch(
+            f"/api/v1/bookings/{booking['id']}/status", json={"status": "approved"},
+            headers={"Authorization": f"Bearer {owner_token}"},
+        )
+        assert answer.status_code == 200, answer.text
+        assert [message["Subject"].split(":")[0].split(" for ")[0] for message in sent_emails] == [
+            "New booking request", "Booking approved",
+        ]
+
+        sent_emails.clear()
+        email = client.get("/api/v1/auth/me", headers=student).json()["email"]
+
+        def forgot(address):
+            started = time.monotonic()
+            response = client.post("/api/v1/auth/forgot-password", json={"email": address})
+            assert response.status_code == 202
+            return time.monotonic() - started
+
+        # Neither the answer nor the time it takes shows whether the account exists.
+        assert abs(forgot(email) - forgot("nobody@example.com")) < 0.5
+        assert [message["To"] for message in sent_emails] == [email]
+
+        async def fail(_email):
+            raise RuntimeError("database trouble")
+
+        monkeypatch.setattr(password_reset, "send_reset_link", fail)
+        assert forgot(email) >= 0.9
+
+
+def test_only_the_scheduler_can_start_the_regular_checks(serverless, sent_emails, monkeypatch):
+    config = json.loads((Path(__file__).parents[2] / "vercel.json").read_text(encoding="utf-8"))
+    path = config["schedules"]["regular-checks"]["path"]
+    with TestClient(app) as client:
+        _, (listing_id,) = _owner_with_verified_listings(client, [{}])
+        student = {"Authorization": f"Bearer {_register(client, 'student', 'Waiting Student')}"}
+        booking = _request_seat(client, listing_id, student)
+        _age_booking(booking["id"], days=8)
+
+        def status():
+            return client.get("/api/v1/bookings/mine", headers=student).json()[0]["status"]
+
+        for headers in ({}, student, {"Authorization": "Bearer "}, {"Authorization": "Bearer wrong"}):
+            assert client.get(path, headers=headers).status_code == 401
+        assert status() == "pending"
+        assert client.get(path, headers={"Authorization": f"Bearer {settings.CRON_SECRET}"}).status_code == 200
+        assert status() == "expired"
+        assert "closed" in sent_emails[-1]["Subject"]
+
+        monkeypatch.setattr(settings, "CRON_SECRET", "")
+        assert client.get(path, headers={"Authorization": "Bearer "}).status_code == 401
 
 
 def test_backup_can_be_restored_but_never_over_existing_records(tmp_path):

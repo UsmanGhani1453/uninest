@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
+  "functions": {
+    "app/main.py": {
+      "excludeFiles": "{app/tests/**,demo/**,scripts/**,uploads/**,venv/**}"
+    }
+  },
+  "schedules": {
+    "regular-checks": {
+      "schedule": "0 * * * *",
+      "path": "/api/v1/scheduled/regular-checks",
+      "requestMethod": "GET"
+    }
+  }
+}

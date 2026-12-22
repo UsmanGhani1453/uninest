@@ -1,14 +1,14 @@
 # Going live for free
 
-This puts UniNest online with free plans: **Render** (website and API), **MongoDB Atlas** (database and photos) and **Brevo** (email). It suits a demo or a small trial. Limits are listed at the end.
+This puts UniNest online with free plans: **Vercel** (website and API), **MongoDB Atlas** (database and photos) and **Brevo** (email). It suits a demo or a small unpaid trial: Vercel's free plan is for non-commercial use only. Limits are listed at the end.
 
 Type passwords only into the services' own websites or your own terminal. Never put them in a file in this project or in a chat.
 
 ## 1. Database: MongoDB Atlas
 
-1. Create an account at https://www.mongodb.com/atlas and create a **Free** cluster. Choose Singapore if it's offered, otherwise the closest region.
-2. Under **Database Access**, add a user with a generated password and the "Read and write to any database" role. Use only letters and numbers in the password; other characters need special encoding.
-3. Under **Network Access**, add `0.0.0.0/0` for now. Step 5 narrows this down.
+1. Create an account at https://www.mongodb.com/atlas and create a **Free** cluster. Choose Mumbai, where the API runs too. Decline the sample dataset; it uses up the free space.
+2. Under **Database Access**, add a user with a generated password and the "Read and write to any database" role. Make the password long and random, because it is what protects the database. Use only letters and numbers; other characters need special encoding.
+3. Under **Network Access**, add `0.0.0.0/0`. Vercel's free plan has no fixed addresses, so the database has to accept connections from anywhere; only the password keeps others out.
 4. Choose **Connect > Drivers** and copy the connection string. Replace `<db_password>` with the user's password.
 
 ## 2. Email: Brevo
@@ -19,28 +19,59 @@ Type passwords only into the services' own websites or your own terminal. Never 
 
 Without your own domain, some emails will land in spam.
 
-## 3. Website and API: Render
+## 3. API: Vercel
 
-1. Create an account at https://render.com and connect the GitHub repository.
-2. Choose **New > Blueprint** and pick the repository. Render reads `render.yaml`.
-3. Fill in the values it asks for:
+1. Create an account at https://vercel.com/signup with GitHub, on the free **Hobby** plan.
+2. Make two different secrets by running this twice, and save both in your password manager:
+
+   ```powershell
+   C:\uninest\backend\venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+3. Choose **Add New > Project** and import the repository. Set:
+   - **Project Name**: `uninest-lahore-api`
+   - **Root Directory**: `backend`
+   - **Framework Preset**: FastAPI
+4. Under **Environment Variables**, paste this block into the first name field:
+
+   ```text
+   ENVIRONMENT=production
+   SERVERLESS=true
+   DATABASE_NAME=uninest
+   CLIENT_IP_HEADER=X-Vercel-Forwarded-For
+   FRONTEND_ORIGINS=https://uninest-lahore.vercel.app
+   SMTP_HOST=smtp-relay.brevo.com
+   SMTP_PORT=587
+   SMTP_SECURITY=starttls
+   ```
+
+   Then add these yourself:
 
    | Name | Value |
    |---|---|
    | `MONGODB_URL` | The connection string from step 1 |
-   | `FRONTEND_ORIGINS` | `https://uninest-lahore.onrender.com` |
+   | `JWT_SECRET` | The first secret |
+   | `CRON_SECRET` | The second secret |
    | `SMTP_USERNAME` | The Brevo SMTP login |
    | `SMTP_PASSWORD` | The Brevo SMTP key |
    | `EMAIL_FROM` | `UniNest <the address you verified>` |
-   | `VITE_API_BASE_URL` | `https://uninest-lahore-api.onrender.com/api/v1` |
 
-4. When both services exist, check their real addresses at the top of their pages. If a name was taken, Render adds letters to it. In that case:
-   - On the API, correct `FRONTEND_ORIGINS` under **Environment**.
-   - On the website, correct `VITE_API_BASE_URL`, then choose **Manual Deploy**. The website only picks up a new value when it's built again.
+5. Choose **Deploy**, then open `https://uninest-lahore-api.vercel.app/health`. It should say `ok`.
 
-If the API doesn't start, open its **Logs**. "UniNest can't start with these settings" is followed by what to fix.
+If it doesn't, open the project's **Logs**. "UniNest can't start with these settings" is followed by what to fix. After changing a variable, redeploy: a new value only applies to new deployments.
 
-## 4. Create the first admin
+`backend/vercel.json` runs the API in Mumbai and starts the regular booking checks every hour. The project's **Schedules** page shows each run.
+
+## 4. Website: Vercel
+
+1. Import the same repository again as a second project. Set:
+   - **Project Name**: `uninest-lahore`
+   - **Root Directory**: `frontend`
+   - **Framework Preset**: Vite
+2. Add one variable, `VITE_API_BASE_URL`, with the value `https://uninest-lahore-api.vercel.app/api/v1`.
+3. Choose **Deploy**, and check the address on the project's page. If a name was taken, the address differs. In that case, correct `FRONTEND_ORIGINS` on the API or `VITE_API_BASE_URL` on the website, and redeploy the one you changed.
+
+## 5. Create the first admin
 
 Run this on your computer, from `C:\uninest\backend`. Paste the connection string when asked.
 
@@ -52,12 +83,11 @@ Remove-Item Env:MONGODB_URL
 
 Don't run `scripts.seed_demo` on the live database: its listings are fictional.
 
-## 5. Check it, then close the database to others
+## 6. Check it
 
 1. Create a student account on the live site and confirm its email.
 2. Create an owner account, confirm it, add a listing with a photo and approve it as the admin.
 3. Request a place as the student, and check that both emails arrive.
-4. On the API's Render page, open **Connect > Outbound** and copy the IP ranges. In Atlas's **Network Access**, add each range and your own address, then delete `0.0.0.0/0`. Sign in to the site again to check that it still works.
 
 ## Backups
 
@@ -78,7 +108,7 @@ $env:DATABASE_NAME = "uninest_restored"
 .\venv\Scripts\python.exe -m scripts.backup restore backups\<file>.zip
 ```
 
-It refuses to write into a database that already has records. To use the restored copy, change `DATABASE_NAME` on Render.
+It refuses to write into a database that already has records. To use the restored copy, change `DATABASE_NAME` on Vercel and redeploy.
 
 ## Updates
 
@@ -86,9 +116,10 @@ Pushing to `main` updates the live site. Run the tests first.
 
 ## What the free plans limit
 
-- The API sleeps after 15 minutes without visitors. The next visitor waits about a minute and sees a message about it.
-- Closing old requests and sending reminders happen only while the API is awake. It catches up when it wakes, but a reminder is missed if it sleeps through the whole last day.
-- Render includes 5 GB of traffic a month, Atlas holds 512 MB and Brevo sends 300 emails a day.
+- Vercel's free plan is for **non-commercial use only**. Before UniNest earns commission, move to a paid plan or another host.
+- Vercel includes about 1 million API calls, 4 hours of processor time and 100 GB of traffic a month. Going over pauses the feature instead of charging.
+- Atlas holds 512 MB and Brevo sends 300 emails a day.
 - Photos share the 512 MB. They are shrunk before upload, so there is room for roughly 1,000.
+- Old requests are closed and reminders sent once an hour. The scheduler that does this is a beta feature of Vercel's.
 
-To grow, change `plan` in `render.yaml` and upgrade the Atlas cluster to Flex, which includes daily backups. The app itself doesn't need to change.
+To grow, upgrade the Vercel plan, and the Atlas cluster to Flex, which includes daily backups. The app itself doesn't need to change.

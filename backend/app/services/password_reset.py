@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 import secrets
@@ -16,6 +17,8 @@ logger = logging.getLogger("uvicorn.error")
 # Stops someone filling another person's inbox. Links already sent keep working meanwhile.
 MIN_GAP = timedelta(minutes=1)
 MAX_PER_HOUR = 5
+# Longer than sending an email normally takes.
+QUIET_SECONDS = 4
 
 
 def hash_token(token: str) -> str:
@@ -54,6 +57,14 @@ async def send_reset_link(email: str) -> None:
     except OSError:
         logger.exception("Could not send a password reset email")
         await reset.delete()  # never arrived, so it shouldn't count towards the limits above
+
+
+async def send_reset_link_quietly(email: str) -> None:
+    """Where the visitor has to wait for this, don't let the time it takes show whether the account exists."""
+    wait = asyncio.sleep(QUIET_SECONDS if settings.SERVERLESS else 0)
+    result, _ = await asyncio.gather(send_reset_link(email), wait, return_exceptions=True)
+    if isinstance(result, Exception):
+        logger.error("Could not handle a password reset request", exc_info=result)
 
 
 async def use_reset_token(token: str) -> User | None:

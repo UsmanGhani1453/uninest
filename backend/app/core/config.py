@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     # The header a trusted proxy puts the visitor's address in. Blank uses the connection's own address.
     CLIENT_IP_HEADER: str = ""
+    # True where the host pauses the app between requests. Vercel says so itself, by setting VERCEL.
+    SERVERLESS: bool = Field(default=False, validation_alias=AliasChoices("SERVERLESS", "VERCEL"))
+    # Lets the host's scheduler, and nobody else, start the regular checks.
+    CRON_SECRET: str = ""
     # Where links in emails point; blank means the first of FRONTEND_ORIGINS.
     FRONTEND_URL: str = ""
     # The defaults deliver to Mailpit, the local test inbox from docker-compose.yml.

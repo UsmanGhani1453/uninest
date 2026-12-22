@@ -17,9 +17,10 @@ from app.schemas.auth import (
     TokenResponse,
     UserResponse,
 )
+from app.services.after_reply import do_after_reply
 from app.services.attempts import Limit, client_address, count_attempt, forgive
 from app.services.email_confirmation import confirm_email, send_confirmation_link, send_first_confirmation_link
-from app.services.password_reset import cancel_reset_links, send_reset_link, use_reset_token
+from app.services.password_reset import cancel_reset_links, send_reset_link_quietly, use_reset_token
 from app.services.storage import save_image
 from app.services.uploads import delete_unused_uploads
 
@@ -67,7 +68,7 @@ async def register(payload: RegisterRequest, request: Request, tasks: Background
     except DuplicateKeyError:
         # Two sign-ups with the same email can both pass the check above; the unique index decides.
         raise HTTPException(status_code=409, detail="An account with this email already exists")
-    tasks.add_task(send_first_confirmation_link, user)
+    await do_after_reply(tasks, send_first_confirmation_link, user)
     return token_response(user)
 
 
@@ -109,7 +110,7 @@ async def token(request: Request, form: OAuth2PasswordRequestForm = Depends()):
 async def forgot_password(payload: ForgotPasswordRequest, request: Request, tasks: BackgroundTasks):
     await count_attempt(Limit("forgot-password", client_address(request), 20, 60))
     # Answers the same way, just as fast, whether or not the account exists.
-    tasks.add_task(send_reset_link, str(payload.email))
+    await do_after_reply(tasks, send_reset_link_quietly, str(payload.email))
     return {"detail": "If an account uses this email, a reset link is on its way."}
 
 

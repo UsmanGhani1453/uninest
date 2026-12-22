@@ -26,6 +26,8 @@ def unsafe_settings(settings: Settings) -> list[str]:
         problems.append("SMTP_USERNAME and SMTP_PASSWORD are needed to send email.")
     if "uninest.example" in settings.EMAIL_FROM:
         problems.append("EMAIL_FROM must be the address you verified with your email provider.")
+    if settings.SERVERLESS and len(settings.CRON_SECRET) < 16:
+        problems.append("CRON_SECRET must be a random value of at least 16 characters.")
     return problems
 
 

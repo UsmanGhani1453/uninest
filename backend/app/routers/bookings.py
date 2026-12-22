@@ -14,6 +14,7 @@ from app.models.notification import Notification
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
+from app.services.after_reply import do_after_reply
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
 from app.services.email_confirmation import require_confirmed_email
 
@@ -276,7 +277,7 @@ async def create_booking(
             status_code=503,
             detail="Could not save this booking request and its notifications. Please retry.",
         ) from error
-    tasks.add_task(email_new_request, item)
+    await do_after_reply(tasks, email_new_request, item)
     return booking_dict(item, listing)
 
 
@@ -488,6 +489,6 @@ async def update_booking_status(
             detail="Could not confirm this booking because availability changed. Please retry.",
         ) from error
     if item.status != previous_status and not is_student:
-        tasks.add_task(email_student_update, item)
+        await do_after_reply(tasks, email_student_update, item)
     (result,) = await booking_dicts([item], include_student=not is_student)
     return result

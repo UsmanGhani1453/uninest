@@ -9,8 +9,12 @@ from pymongo import AsyncMongoClient
 from app.core.config import settings
 from app.core.production import check_settings
 from app.models import DOCUMENT_MODELS
-from app.routers import admin, areas, auth, bookings, listings, notifications, reviews, uploads
+from app.routers import admin, areas, auth, bookings, listings, notifications, reviews, scheduled, uploads
 from app.services.booking_expiry import follow_up_requests
+
+
+# Many copies of the app may run at once, and a connection left open during a pause goes stale.
+SERVERLESS_CONNECTIONS = {"maxPoolSize": 10, "maxIdleTimeMS": 60_000}
 
 
 @asynccontextmanager
@@ -21,6 +25,7 @@ async def lifespan(app: FastAPI):
         serverSelectionTimeoutMS=5000,
         # Return UTC-aware datetimes so API responses carry an explicit offset.
         tz_aware=True,
+        **SERVERLESS_CONNECTIONS if settings.SERVERLESS else {},
     )
     await client.admin.command("ping")
     await init_beanie(
@@ -28,11 +33,14 @@ async def lifespan(app: FastAPI):
         document_models=DOCUMENT_MODELS,
     )
     app.state.mongo_client = client
-    follow_up_task = asyncio.create_task(follow_up_requests(client))
-    yield
-    follow_up_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await follow_up_task
+    if settings.SERVERLESS:
+        yield  # the host calls routers/scheduled.py instead
+    else:
+        follow_up_task = asyncio.create_task(follow_up_requests(client))
+        yield
+        follow_up_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await follow_up_task
     await client.close()
 
 
@@ -53,6 +61,7 @@ app.include_router(bookings.router, prefix=settings.API_V1_PREFIX)
 app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(reviews.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
+app.include_router(scheduled.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/", tags=["health"])

@@ -110,15 +110,19 @@ async def _close(client: AsyncMongoClient, booking: Booking) -> bool:
     return True
 
 
+async def check_once(client: AsyncMongoClient) -> None:
+    closed = await close_unanswered_requests(client)
+    if closed:
+        logger.info("Closed %d unanswered booking request(s)", closed)
+    await remind_owners()
+    await delete_abandoned_uploads()
+
+
 async def follow_up_requests(client: AsyncMongoClient) -> None:
     """Check now and then every few minutes, for as long as the app runs."""
     while True:
         try:
-            closed = await close_unanswered_requests(client)
-            if closed:
-                logger.info("Closed %d unanswered booking request(s)", closed)
-            await remind_owners()
-            await delete_abandoned_uploads()
+            await check_once(client)
         except Exception:
             # Whatever went wrong, one bad check mustn't end the checks for good.
             logger.exception("Could not finish the regular checks")
