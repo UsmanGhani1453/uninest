@@ -15,6 +15,7 @@ from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
 from app.services.after_reply import do_after_reply
+from app.services.blocks import is_blocked_between
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
 from app.services.email_confirmation import require_confirmed_email
 
@@ -199,6 +200,8 @@ async def create_booking(
         raise HTTPException(status_code=404, detail="Verified available listing not found")
     if listing.owner_id == str(user.id):
         raise HTTPException(status_code=400, detail="You cannot book your own listing")
+    if await is_blocked_between(str(user.id), listing.owner_id):
+        raise HTTPException(status_code=403, detail="You can't request a seat at this place.")
     if not listing.rooms:
         raise HTTPException(status_code=409, detail="This listing has no configured room seats yet.")
 

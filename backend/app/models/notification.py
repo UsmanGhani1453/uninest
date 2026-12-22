@@ -16,6 +16,7 @@ class Notification(Document):
         "booking_expired",
         "listing_approved",
         "listing_rejected",
+        "conversation_reported",
     ]
     title: str
     message: str

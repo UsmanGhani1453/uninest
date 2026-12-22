@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import type { Booking, Listing } from '../api/client'
+import type { AdminReport, Booking, Listing } from '../api/client'
 import type { Session } from '../app-context'
 import { useApp } from '../app-context'
 import { useBookingStatusUpdater } from '../booking-actions'
 import { BookingCard } from '../components/BookingCard'
 import { Icon } from '../components/Icon'
+import { ReportsPanel } from '../components/ReportsPanel'
 import { messageOf, money } from '../format'
 import { useReload } from '../use-reload'
 
@@ -13,6 +14,7 @@ export function AdminPage({ session }: { session: Session }) {
   const { setLoading, showError, showNotice, clearError, openListing } = useApp()
   const [pendingListings, setPendingListings] = useState<Listing[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [reports, setReports] = useState<AdminReport[]>([])
   const [reloadKey, reload] = useReload()
   const updateBookingStatus = useBookingStatusUpdater(session.token, reload)
 
@@ -21,13 +23,15 @@ export function AdminPage({ session }: { session: Session }) {
     const load = async () => {
       setLoading(true)
       try {
-        const [pending, allBookings] = await Promise.all([
+        const [pending, allBookings, openReports] = await Promise.all([
           api.pendingListings(session.token),
           api.ownerBookings(session.token),
+          api.reports(session.token),
         ])
         if (active) {
           setPendingListings(pending)
           setBookings(allBookings)
+          setReports(openReports)
         }
       } catch (error) {
         if (active) showError(messageOf(error, 'Unable to load this page.'))
@@ -95,6 +99,7 @@ export function AdminPage({ session }: { session: Session }) {
             </div>
           </article>
         ))}</div>}
+      <ReportsPanel token={session.token} reports={reports} onHandled={reload} />
       <section className="panel admin-bookings-panel">
         <div className="panel-heading"><h2>All bookings <span className="count-badge">{bookings.length}</span></h2></div>
         <p className="muted">Admins can cancel bookings at any time. Cancelling an approved booking releases its seat for the requested dates; no payment or refund is processed.</p>

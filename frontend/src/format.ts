@@ -1,9 +1,19 @@
+import type { ReportReason } from './api/client'
+
 export function money(value: number) {
   return new Intl.NumberFormat('en-PK', {
     style: 'currency',
     currency: 'PKR',
     maximumFractionDigits: 0,
   }).format(value)
+}
+
+/** Why someone can report a conversation. */
+export const reportReasons: Record<ReportReason, string> = {
+  scam: 'A scam or asking for money',
+  abusive: 'Rude, threatening or unwanted messages',
+  spam: 'Spam or advertising',
+  other: 'Something else',
 }
 
 export function splitList(value: string) {

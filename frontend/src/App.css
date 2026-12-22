@@ -2853,6 +2853,77 @@ p.sign-in-prompt,
   white-space: nowrap;
 }
 
+.thread-heading > .thread-title {
+  flex: 1;
+}
+
+.thread-actions {
+  display: flex;
+  flex: none;
+  gap: 16px;
+}
+
+.report-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 28px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.report-dialog::backdrop {
+  background: rgb(16 24 40 / 45%);
+}
+
+.report-dialog h2 {
+  font-size: 20px;
+}
+
+.report-dialog > p {
+  margin: 8px 0 20px;
+  color: var(--text-secondary);
+}
+
+.report-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stacked-form .report-block input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.report-error {
+  color: var(--danger);
+}
+
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.report-item > p {
+  overflow-wrap: anywhere;
+}
+
+.report-item .message-list {
+  max-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.report-item .message {
+  max-width: 100%;
+  font-size: 14px;
+}
+
 .thread-back {
   display: none;
 }

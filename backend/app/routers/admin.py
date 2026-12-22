@@ -5,8 +5,11 @@ from beanie import PydanticObjectId
 from pydantic import BaseModel, Field
 
 from app.core.dependencies import require_roles
+from app.models.conversation import Conversation, Message
 from app.models.listing import Listing
 from app.models.notification import Notification
+from app.models.safety import Report
+from app.routers.bookings import documents_by_id
 from app.schemas.listing import ListingResponse
 from app.models.user import User
 
@@ -134,3 +137,62 @@ async def reject_listing(
         "reviewed_by": item.reviewed_by,
         "reviewed_at": item.reviewed_at,
     }
+
+
+def _person(user: User | None) -> dict | None:
+    return {"name": user.full_name, "email": user.email, "role": user.role} if user else None
+
+
+@router.get("/reports")
+async def open_reports(_: User = Depends(require_roles("admin"))) -> list[dict]:
+    """Reports nobody has handled yet, oldest first."""
+    reports = await Report.find(Report.status == "open").sort(+Report.created_at).to_list()
+    people = await documents_by_id(User, (person for item in reports for person in (item.reporter_id, item.reported_id)))
+    conversations = await documents_by_id(Conversation, (item.conversation_id for item in reports))
+    return [
+        {
+            "id": str(item.id),
+            "reason": item.reason,
+            "details": item.details,
+            "created_at": item.created_at,
+            "reporter": _person(people.get(item.reporter_id)),
+            "reported": _person(people.get(item.reported_id)),
+            "listing_title": conversations[item.conversation_id].listing_title
+            if item.conversation_id in conversations else None,
+        }
+        for item in reports
+    ]
+
+
+async def _open_report(report_id: str) -> Report:
+    item = await Report.get(report_id) if PydanticObjectId.is_valid(report_id) else None
+    if not item or item.status != "open":
+        raise HTTPException(status_code=404, detail="This report was already handled.")
+    return item
+
+
+@router.get("/reports/{report_id}/messages")
+async def reported_messages(report_id: str, _: User = Depends(require_roles("admin"))) -> list[dict]:
+    """The latest messages of a reported conversation, oldest first. Only while the report is open."""
+    report = await _open_report(report_id)
+    messages = await Message.find(
+        Message.conversation_id == report.conversation_id
+    ).sort([("created_at", -1), ("_id", -1)]).limit(200).to_list()
+    return [
+        {
+            "id": str(message.id),
+            "text": message.text,
+            "from_reported": message.sender_id == report.reported_id,
+            "created_at": message.created_at,
+        }
+        for message in reversed(messages)
+    ]
+
+
+@router.patch("/reports/{report_id}/handled", status_code=204)
+async def handle_report(report_id: str, user: User = Depends(require_roles("admin"))) -> None:
+    item = await _open_report(report_id)
+    item.status = "handled"
+    item.handled_by = str(user.id)
+    item.handled_at = datetime.now(timezone.utc)
+    await item.save()

@@ -3,19 +3,22 @@
 from datetime import datetime, timedelta, timezone
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pymongo import ReturnDocument
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.core.dependencies import require_roles
 from app.models.booking import Booking
 from app.models.conversation import Conversation, Message
 from app.models.listing import Listing
+from app.models.notification import Notification
+from app.models.safety import Block, Report
 from app.models.user import User
-from app.routers.bookings import documents_by_id
-from app.schemas.conversation import ConversationStart, MessageCreate
+from app.routers.bookings import admin_user_ids, documents_by_id
+from app.schemas.conversation import ConversationStart, MessageCreate, ReportCreate
 from app.services.after_reply import do_after_reply
 from app.services.attempts import Limit, count_attempt
+from app.services.blocks import blocks_with, is_blocked_between
 from app.services.booking_emails import email_new_message
 from app.services.email_confirmation import require_confirmed_email
 from app.services.ratings import reviewer_name
@@ -34,9 +37,15 @@ def _side(conversation: Conversation, user: User) -> str:
     return "student" if conversation.student_id == str(user.id) else "owner"
 
 
-def conversation_dict(item: Conversation, user: User, people: dict[str, User], has_listing: bool) -> dict:
+def _other_id(conversation: Conversation, user: User) -> str:
+    return conversation.owner_id if _side(conversation, user) == "student" else conversation.student_id
+
+
+def conversation_dict(
+    item: Conversation, user: User, people: dict[str, User], has_listing: bool, blocked_by_me: bool, blocked_me: bool
+) -> dict:
     side = _side(item, user)
-    other = people.get(item.owner_id if side == "student" else item.student_id)
+    other = people.get(_other_id(item, user))
     return {
         "id": str(item.id),
         "listing_id": item.listing_id,
@@ -48,15 +57,24 @@ def conversation_dict(item: Conversation, user: User, people: dict[str, User], h
         "last_message_mine": item.last_sender_id == str(user.id),
         "last_message_at": item.last_message_at,
         "unread_count": item.student_unread if side == "student" else item.owner_unread,
-        # Nothing more can be said once the listing or the other account is gone.
-        "can_reply": has_listing and other is not None and other.is_active,
+        "blocked": blocked_by_me,
+        # Not possible once the listing or the other account is gone, or if either blocked the other.
+        # Being blocked isn't told apart from the rest, so it can't start an argument elsewhere.
+        "can_reply": has_listing and other is not None and other.is_active and not blocked_by_me and not blocked_me,
     }
 
 
 async def conversation_dicts(items: list[Conversation], user: User) -> list[dict]:
     people = await documents_by_id(User, (person for item in items for person in (item.student_id, item.owner_id)))
     listings = await documents_by_id(Listing, (item.listing_id for item in items))
-    return [conversation_dict(item, user, people, item.listing_id in listings) for item in items]
+    blocked, blocked_me = await blocks_with(str(user.id), (_other_id(item, user) for item in items))
+    return [
+        conversation_dict(
+            item, user, people, item.listing_id in listings,
+            blocked_by_me=_other_id(item, user) in blocked, blocked_me=_other_id(item, user) in blocked_me,
+        )
+        for item in items
+    ]
 
 
 async def unread_messages(user: User) -> int:
@@ -146,6 +164,8 @@ async def start_conversation(
         owner = await User.get(PydanticObjectId(listing.owner_id))
         if owner is None or owner.role != "owner" or not owner.is_active:
             raise HTTPException(status_code=409, detail="This owner can't receive messages.")
+        if await is_blocked_between(student_id, listing.owner_id):
+            raise HTTPException(status_code=403, detail="You can't message this person.")
         await count_attempt(Limit("conversation", str(user.id), 15, 24 * 60))
         await _limit(user)
         conversation = Conversation(**pair, owner_id=listing.owner_id, listing_title=listing.title)
@@ -196,3 +216,52 @@ async def reply(
     await _check_can_reply(item, user)
     await _limit(user)
     return await _send(item, payload.text, user, tasks)
+
+
+@router.put("/{conversation_id}/block", status_code=204)
+async def block_person(conversation_id: str, user: User = Depends(participant)) -> None:
+    """Block the other person everywhere on UniNest, not only in this conversation."""
+    item = await _own_conversation(conversation_id, user)
+    # An upsert, so blocking twice keeps one.
+    await Block.get_pymongo_collection().update_one(
+        {"blocker_id": str(user.id), "blocked_id": _other_id(item, user)},
+        {"$setOnInsert": {"created_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+
+
+@router.delete("/{conversation_id}/block", status_code=204)
+async def unblock_person(conversation_id: str, user: User = Depends(participant)) -> None:
+    item = await _own_conversation(conversation_id, user)
+    await Block.find(Block.blocker_id == str(user.id), Block.blocked_id == _other_id(item, user)).delete()
+
+
+@router.post("/{conversation_id}/report", status_code=204)
+async def report_conversation(
+    conversation_id: str, payload: ReportCreate, request: Request, user: User = Depends(participant)
+) -> None:
+    """Ask the admins to look at a conversation, which lets them read it."""
+    item = await _own_conversation(conversation_id, user)
+    await count_attempt(Limit("report", str(user.id), 10, 24 * 60))
+    report = Report(
+        conversation_id=str(item.id), reporter_id=str(user.id), reported_id=_other_id(item, user),
+        reason=payload.reason, details=payload.details or None,
+    )
+    try:
+        async with request.app.state.mongo_client.start_session() as session:
+            async with await session.start_transaction():
+                await report.insert(session=session)
+                for admin_id in await admin_user_ids(session):
+                    await Notification(
+                        recipient_id=admin_id,
+                        event_type="conversation_reported",
+                        title="Conversation reported",
+                        message=f"Someone reported a conversation about {item.listing_title}.",
+                        listing_id=item.listing_id,
+                    ).insert(session=session)
+    except DuplicateKeyError as error:
+        raise HTTPException(
+            status_code=409, detail="You already reported this conversation. An admin will look at it."
+        ) from error
+    except PyMongoError as error:
+        raise HTTPException(status_code=503, detail="Could not send your report. Please try again.") from error

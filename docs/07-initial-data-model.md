@@ -93,6 +93,20 @@ This is a conceptual starting point, not a finalized schema. Final entities depe
 - text
 - created_at
 
+### blocks
+- id
+- blocker_id
+- blocked_id
+- created_at
+
+### reports
+- id
+- conversation_id
+- reporter_id / reported_id
+- reason / details
+- status (open or handled) / handled_by / handled_at
+- created_at
+
 ### commission_records (if commission is managed in-app)
 - id
 - booking_id

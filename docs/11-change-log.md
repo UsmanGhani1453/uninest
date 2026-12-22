@@ -11,12 +11,20 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Report and block in messages — 2026-12-23
+
+- Either person in a conversation can report it, with a reason. Admins get a notification, not an email, and see it under "Reported conversations" on the admin page.
+- Admins can read a conversation only while a report about it is open. The reported person isn't told.
+- Either person can block the other, and undo it. While blocked, neither can message the other, and the student can't request a seat at any of that owner's places. Current bookings and requests don't change.
+- The blocked person sees only that they can't reply, not why.
+- There is no button to suspend an account yet.
+
 ## Saved places, messages, UMT and easier backups — 2026-12-23
 
 - Students can save places with the heart and compare them on the new Saved page. Up to 100; ones that aren't public are only counted until they are available again.
 - Students can message an owner from a listing, and both sides of a booking can message each other. Each sees the other's first name and last initial, never their email or phone number.
 - A new message sends an email only when the earlier ones have been read and the person isn't reading the conversation at that moment. Limits: 60 messages an hour and 15 new conversations a day per account.
-- When a listing is deleted, its conversations can still be read but not continued. Admins can't read messages, and there is no way to report or block someone yet.
+- When a listing is deleted, its conversations can still be read but not continued.
 - UMT is in "Near my university". Superior University's main campus isn't on OpenStreetMap yet, so it's still missing.
 - Double-clicking `Back up UniNest.cmd` saves a copy of the live database. It asks for the connection string once and keeps it encrypted for that Windows account.
 - `python -m scripts.backup save` now refuses to save an empty database, which usually means the wrong one.

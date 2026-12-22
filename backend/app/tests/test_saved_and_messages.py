@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from beanie import PydanticObjectId
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -188,3 +189,81 @@ def test_backup_refuses_an_empty_database(monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="no records"):
         backup.main()
     assert list(tmp_path.iterdir()) == []
+
+
+def _admin(client: TestClient) -> dict:
+    token = _register(client, "student", "Site Admin")
+    user_id = client.get(f"{API}/auth/me", headers=_headers(token)).json()["id"]
+    _raw_collection("users").update_one({"_id": PydanticObjectId(user_id)}, {"$set": {"role": "admin"}})
+    return _headers(token)
+
+
+def test_blocking_stops_messages_and_new_requests_both_ways():
+    with TestClient(app) as client:
+        owner, student, (first, second) = _people(client, [{"title": "First place"}, {"title": "Second place"}])
+        conversation = _start(client, student, "Hello", listing_id=first).json()
+        path = f"{API}/conversations/{conversation['id']}"
+        assert conversation["blocked"] is False and conversation["can_reply"] is True
+
+        for _ in range(2):  # blocking again changes nothing
+            assert client.put(f"{path}/block", headers=owner).status_code == 204
+        (seen_by_owner,) = client.get(f"{API}/conversations", headers=owner).json()
+        (seen_by_student,) = client.get(f"{API}/conversations", headers=student).json()
+        assert (seen_by_owner["blocked"], seen_by_owner["can_reply"]) == (True, False)
+        # The blocked person isn't told that it was a block.
+        assert (seen_by_student["blocked"], seen_by_student["can_reply"]) == (False, False)
+        for headers in (owner, student):
+            assert client.post(f"{path}/messages", json={"text": "Hi"}, headers=headers).status_code == 409
+        # Nor can they get around it through another of the owner's places, or a request's message.
+        assert _start(client, student, "Hi", listing_id=second).status_code == 403
+        request = {"listing_id": second, "move_in_date": "2099-01-01", "duration_months": 1, "student_message": "Hi"}
+        assert client.post(f"{API}/bookings", json=request, headers=student).status_code == 403
+
+        # Only the one who blocked can undo it.
+        assert client.delete(f"{path}/block", headers=student).status_code == 204
+        assert client.post(f"{path}/messages", json={"text": "Hi"}, headers=student).status_code == 409
+        assert client.delete(f"{path}/block", headers=owner).status_code == 204
+        assert client.post(f"{path}/messages", json={"text": "Hi"}, headers=student).status_code == 201
+        assert client.post(f"{API}/bookings", json=request, headers=student).status_code == 201
+
+        stranger = _headers(_register(client, "student", "Nosy Student"))
+        assert client.put(f"{path}/block", headers=stranger).status_code == 404
+
+
+def test_admins_can_read_a_conversation_only_while_it_is_reported():
+    with TestClient(app) as client:
+        admin = _admin(client)
+        owner, student, (listing_id,) = _people(client)
+        conversation = _start(client, student, "Send me money first", listing_id=listing_id).json()
+        path = f"{API}/conversations/{conversation['id']}"
+        assert client.get(f"{path}/messages", headers=admin).status_code == 403
+        assert client.get(f"{API}/admin/reports", headers=admin).json() == []
+
+        report = {"reason": "scam", "details": "  Asked for money "}
+        assert client.post(f"{path}/report", json={"reason": "bored"}, headers=owner).status_code == 422
+        assert client.post(f"{path}/report", json=report, headers=owner).status_code == 204
+        assert client.post(f"{path}/report", json=report, headers=owner).status_code == 409
+        stranger = _headers(_register(client, "student", "Nosy Student"))
+        assert client.post(f"{path}/report", json=report, headers=stranger).status_code == 404
+
+        notified = client.get(f"{API}/notifications", headers=admin).json()
+        assert [item["event_type"] for item in notified["items"]] == ["conversation_reported"]
+        assert client.get(f"{API}/notifications", headers=student).json()["items"] == []
+
+        (listed,) = client.get(f"{API}/admin/reports", headers=admin).json()
+        assert (listed["reason"], listed["details"]) == ("scam", "Asked for money")
+        assert listed["reporter"]["name"] == "Regression Owner" and listed["reported"]["name"] == "Ayesha Khan"
+        messages = f"{API}/admin/reports/{listed['id']}/messages"
+        (message,) = client.get(messages, headers=admin).json()
+        assert message["text"] == "Send me money first" and message["from_reported"] is True
+        for headers in (owner, student):
+            assert client.get(f"{API}/admin/reports", headers=headers).status_code == 403
+            assert client.get(messages, headers=headers).status_code == 403
+
+        handled = f"{API}/admin/reports/{listed['id']}/handled"
+        assert client.patch(handled, headers=owner).status_code == 403
+        assert client.patch(handled, headers=admin).status_code == 204
+        assert client.get(f"{API}/admin/reports", headers=admin).json() == []
+        assert client.get(messages, headers=admin).status_code == 404
+        # A new problem can be reported again.
+        assert client.post(f"{path}/report", json=report, headers=owner).status_code == 204

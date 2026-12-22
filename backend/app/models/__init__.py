@@ -9,13 +9,14 @@ from app.models.stored_image import StoredImage
 from app.models.attempt_count import AttemptCount
 from app.models.saved_place import SavedPlace
 from app.models.conversation import Conversation, Message
+from app.models.safety import Block, Report
 
 DOCUMENT_MODELS = [
     User, Listing, Booking, Review, Notification, PasswordReset, EmailConfirmation, StoredImage, AttemptCount,
-    SavedPlace, Conversation, Message,
+    SavedPlace, Conversation, Message, Block, Report,
 ]
 
 __all__ = [
     "User", "Listing", "Booking", "Review", "Notification", "PasswordReset", "EmailConfirmation",
-    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "DOCUMENT_MODELS",
+    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "Block", "Report", "DOCUMENT_MODELS",
 ]

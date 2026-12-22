@@ -118,7 +118,7 @@ export type Booking = {
 
 export type Notification = {
   id: string
-  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected'
+  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected' | 'conversation_reported'
   title: string
   message: string
   booking_id: string | null
@@ -144,7 +144,24 @@ export type Conversation = {
   last_message_at: string
   unread_count: number
   can_reply: boolean
+  /** Whether you blocked the other person. If they blocked you, only `can_reply` changes. */
+  blocked: boolean
 }
+
+export type ReportReason = 'scam' | 'abusive' | 'spam' | 'other'
+type ReportPerson = { name: string; email: string; role: User['role'] }
+
+export type AdminReport = {
+  id: string
+  reason: ReportReason
+  details: string | null
+  created_at: string
+  reporter: ReportPerson | null
+  reported: ReportPerson | null
+  listing_title: string | null
+}
+
+export type ReportedMessage = { id: string; text: string; from_reported: boolean; created_at: string }
 
 export type ChatMessage = { id: string; text: string; mine: boolean; created_at: string }
 
@@ -314,4 +331,14 @@ export const api = {
     request<{ conversation: Conversation; messages: ChatMessage[] }>(`/conversations/${encodeURIComponent(id)}/messages`, { token }),
   sendMessage: (token: string, id: string, text: string) =>
     request<ChatMessage>(`/conversations/${encodeURIComponent(id)}/messages`, { method: 'POST', token, body: { text } }),
+  /** Blocks or unblocks the other person in a conversation, everywhere on UniNest. */
+  setBlocked: (token: string, id: string, blocked: boolean) =>
+    request<void>(`/conversations/${encodeURIComponent(id)}/block`, { method: blocked ? 'PUT' : 'DELETE', token }),
+  reportConversation: (token: string, id: string, report: { reason: ReportReason; details: string }) =>
+    request<void>(`/conversations/${encodeURIComponent(id)}/report`, { method: 'POST', token, body: report }),
+  reports: (token: string) => request<AdminReport[]>('/admin/reports', { token }),
+  reportedMessages: (token: string, id: string) =>
+    request<ReportedMessage[]>(`/admin/reports/${encodeURIComponent(id)}/messages`, { token }),
+  handleReport: (token: string, id: string) =>
+    request<void>(`/admin/reports/${encodeURIComponent(id)}/handled`, { method: 'PATCH', token }),
 }

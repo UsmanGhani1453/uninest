@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { api } from '../api/client'
-import type { ChatMessage, Conversation } from '../api/client'
+import type { ChatMessage, Conversation, ReportReason } from '../api/client'
 import type { MessageTarget, Session } from '../app-context'
 import { useApp } from '../app-context'
 import { Avatar } from '../components/Avatar'
 import { Icon } from '../components/Icon'
+import { ReportDialog } from '../components/ReportDialog'
 import { dateAndTime, messageOf } from '../format'
 
 const LIST_EVERY_MS = 30_000
@@ -114,11 +115,12 @@ export function MessagesPage({ session, target }: { session: Session; target: Me
   )
 }
 
-function ThreadHeading({ title, subtitle, onBack }: { title: string; subtitle: string; onBack: () => void }) {
+function ThreadHeading({ title, subtitle, onBack, children }: { title: string; subtitle: string; onBack: () => void; children?: ReactNode }) {
   return (
     <div className="thread-heading">
       <button className="icon-button thread-back" aria-label="Back to all messages" onClick={onBack}><Icon name="arrowLeft" size={20} /></button>
-      <div><h2>{title}</h2><p>{subtitle}</p></div>
+      <div className="thread-title"><h2>{title}</h2><p>{subtitle}</p></div>
+      {children}
     </div>
   )
 }
@@ -130,8 +132,10 @@ function Thread({ token, conversation, onUpdate, onSent, onBack }: {
   onSent: () => Promise<void>
   onBack: () => void
 }) {
-  const { showError } = useApp()
-  const { id } = conversation
+  const { showError, showNotice, clearError } = useApp()
+  const { id, blocked } = conversation
+  const name = conversation.other_name
+  const [reporting, setReporting] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[] | null>(null)
   const end = useRef<HTMLDivElement>(null)
   // Only the latest request may fill the page, so a slow older answer can't hide a message just sent.
@@ -162,8 +166,39 @@ function Thread({ token, conversation, onUpdate, onSent, onBack }: {
     await Promise.all([load(), onSent()])
   }
 
+  async function toggleBlocked() {
+    if (!blocked && !window.confirm(`Block ${name}? Neither of you will be able to message the other or make new booking requests with each other. Current bookings don’t change.`)) return
+    clearError()
+    try {
+      await api.setBlocked(token, id, !blocked)
+      showNotice(`${name} is ${blocked ? 'no longer' : 'now'} blocked.`)
+      await Promise.all([load(), onSent()])
+    } catch (error) {
+      showError(messageOf(error, 'Unable to update this conversation.'))
+    }
+  }
+
+  async function report(details: { reason: ReportReason; details: string }, block: boolean) {
+    clearError()
+    await api.reportConversation(token, id, details)
+    try {
+      if (block) await api.setBlocked(token, id, true)
+      showNotice(`Thank you. An admin will look at this conversation.${block ? ` ${name} is now blocked.` : ''}`)
+    } catch {
+      // The report did arrive, so the dialog must not offer to send it again.
+      showError(`Your report was sent, but ${name} couldn’t be blocked. Please choose Block.`)
+    }
+    await Promise.all([load(), onSent()])
+  }
+
   return <>
-    <ThreadHeading title={conversation.other_name} subtitle={conversation.listing_title} onBack={onBack} />
+    <ThreadHeading title={name} subtitle={conversation.listing_title} onBack={onBack}>
+      <div className="thread-actions">
+        <button className="text-button" onClick={() => setReporting(true)}>Report</button>
+        <button className={blocked ? 'text-button' : 'text-button danger-text'} onClick={() => void toggleBlocked()}>{blocked ? 'Unblock' : 'Block'}</button>
+      </div>
+    </ThreadHeading>
+    {reporting && <ReportDialog name={name} canBlock={!blocked} onSend={report} onClose={() => setReporting(false)} />}
     <div className="message-list" role="log" aria-label={`Messages with ${conversation.other_name}`} tabIndex={0}>
       {messages === null && <p className="thread-empty">Loading…</p>}
       {messages?.map((message) => (
@@ -176,7 +211,7 @@ function Thread({ token, conversation, onUpdate, onSent, onBack }: {
     </div>
     {conversation.can_reply
       ? <MessageForm onSend={send} />
-      : <p className="thread-closed">This conversation is closed because the place or the account was removed.</p>}
+      : <p className="thread-closed">{blocked ? 'You blocked this person. Unblock them to send a message.' : 'You can’t reply to this conversation.'}</p>}
   </>
 }
 
