@@ -76,7 +76,7 @@ def test_owner_can_create_unverified_listing_and_public_search_hides_it_until_ve
             },
         )
         assert register.status_code == 201, register.text
-        token = register.json()["access_token"]
+        token = _confirm(register.json()["access_token"])
 
         create_response = client.post(
             "/api/v1/listings",
@@ -189,7 +189,7 @@ def test_admin_rejection_hides_listing_and_owner_edit_resubmits_for_review():
             },
         )
         assert register.status_code == 201, register.text
-        owner_token = register.json()["access_token"]
+        owner_token = _confirm(register.json()["access_token"])
         create = client.post(
             "/api/v1/listings",
             json={
@@ -239,6 +239,18 @@ def test_admin_rejection_hides_listing_and_owner_edit_resubmits_for_review():
         assert update.json()["verification_note"] is None
 
 
+def _confirm(token: str) -> str:
+    """Mark the account's email address as confirmed, as opening the emailed link does."""
+    user_id = jwt.decode(token, options={"verify_signature": False})["sub"]
+    changed = _raw_collection("users").update_one({"_id": PydanticObjectId(user_id)}, {"$set": {"is_verified": True}})
+    assert changed.modified_count == 1
+    return token
+
+
+def _photo_exists(url: str) -> bool:
+    return _raw_collection("images").count_documents({"_id": url.removeprefix("/uploads/")}) == 1
+
+
 def _register(client: TestClient, role: str, full_name: str, phone: str | None = None) -> str:
     response = client.post(
         "/api/v1/auth/register",
@@ -251,7 +263,7 @@ def _register(client: TestClient, role: str, full_name: str, phone: str | None =
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()["access_token"]
+    return _confirm(response.json()["access_token"])
 
 
 def test_booking_request_snapshot_permissions_and_status_transitions():
@@ -276,8 +288,8 @@ def test_booking_request_snapshot_permissions_and_status_transitions():
         )
         assert owner_register.status_code == 201, owner_register.text
         assert student_register.status_code == 201, student_register.text
-        owner_token = owner_register.json()["access_token"]
-        student_token = student_register.json()["access_token"]
+        owner_token = _confirm(owner_register.json()["access_token"])
+        student_token = _confirm(student_register.json()["access_token"])
         # A student may hold only one pending request per listing, so seat contention uses several students.
         student_b_token, student_c_token, student_d_token = (
             _register(client, "student", f"Booking Student {label}") for label in "BCD"
@@ -681,7 +693,7 @@ def _owner_with_verified_listings(client: TestClient, listings: list[dict]) -> t
         },
     )
     assert register.status_code == 201, register.text
-    token = register.json()["access_token"]
+    token = _confirm(register.json()["access_token"])
     ids = []
     for overrides in listings:
         body = {
@@ -798,8 +810,7 @@ def test_stored_timestamps_are_returned_with_utc_offset():
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
-def test_upload_checks_file_content_not_declared_type(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+def test_upload_checks_file_content_not_declared_type():
     with TestClient(app) as client:
         headers = {"Authorization": f"Bearer {_register(client, 'owner', 'Upload Owner')}"}
         disguised = client.post(
@@ -817,7 +828,17 @@ def test_upload_checks_file_content_not_declared_type(monkeypatch, tmp_path):
         assert real_png.status_code == 201, real_png.text
         url = real_png.json()["url"]
         assert url.startswith("/uploads/") and url.endswith(".png")
-        assert (tmp_path / url.removeprefix("/uploads/")).read_bytes() == PNG_BYTES
+        shown = client.get(url)
+        assert shown.content == PNG_BYTES and shown.headers["content-type"] == "image/png"
+        assert "immutable" in shown.headers["cache-control"] and shown.headers["x-content-type-options"] == "nosniff"
+        assert client.head(url).status_code == 200
+        assert client.get(f"/uploads/{uuid4().hex}.png").status_code == 404
+        too_big = client.post(
+            "/api/v1/listings/images",
+            files={"file": ("photo.png", PNG_BYTES + b"\x00" * 2 * 1024 * 1024, "image/png")},
+            headers=headers,
+        )
+        assert too_big.status_code == 413
 
 
 def test_listing_image_urls_must_be_uploads_or_web_links():
@@ -831,14 +852,13 @@ def test_listing_image_urls_must_be_uploads_or_web_links():
             assert response.status_code == 422, (bad_url, response.text)
         ok = client.patch(
             f"/api/v1/listings/{listing_id}",
-            json={"image_urls": ["https://example.com/a.jpg", f"/uploads/{uuid4().hex}.webp"]},
+            json={"image_urls": ["https://example.com/a.jpg", f"/uploads/{uuid4().hex}.webp", "/uploads/demo-room.jpg"]},
             headers=headers,
         )
         assert ok.status_code == 200, ok.text
 
 
-def test_delete_listing_is_blocked_by_open_bookings_and_cleans_up(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+def test_delete_listing_is_blocked_by_open_bookings_and_cleans_up():
     with TestClient(app) as client:
         uploader = {"Authorization": f"Bearer {_register(client, 'owner', 'Photo Owner')}"}
         image_url = client.post(
@@ -846,8 +866,7 @@ def test_delete_listing_is_blocked_by_open_bookings_and_cleans_up(monkeypatch, t
             files={"file": ("photo.png", PNG_BYTES, "image/png")},
             headers=uploader,
         ).json()["url"]
-        image_path = tmp_path / image_url.removeprefix("/uploads/")
-        assert image_path.exists()
+        assert _photo_exists(image_url)
 
         owner_token, (listing_id,) = _owner_with_verified_listings(client, [{"image_urls": [image_url]}])
         owner = {"Authorization": f"Bearer {owner_token}"}
@@ -898,7 +917,7 @@ def test_delete_listing_is_blocked_by_open_bookings_and_cleans_up(monkeypatch, t
         deleted = client.delete(f"/api/v1/listings/{listing_id}", headers=owner)
         assert deleted.status_code == 204, deleted.text
         assert client.get(f"/api/v1/reviews/listing/{listing_id}").json() == []
-        assert not image_path.exists()
+        assert not _photo_exists(image_url)
         history = client.get("/api/v1/bookings/mine", headers=student).json()
         assert {item["listing_title"] for item in history} == {None}
 
@@ -998,8 +1017,7 @@ def test_signup_name_is_trimmed_before_its_length_is_checked():
         assert trimmed.json()["user"]["full_name"] == "Ayesha Khan"
 
 
-def test_photo_removed_in_an_edit_is_deleted_from_uploads(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+def test_photo_removed_in_an_edit_is_deleted_from_uploads():
     with TestClient(app) as client:
         uploader = {"Authorization": f"Bearer {_register(client, 'owner', 'Photo Owner')}"}
         kept, removed = (
@@ -1017,8 +1035,8 @@ def test_photo_removed_in_an_edit_is_deleted_from_uploads(monkeypatch, tmp_path)
             headers={"Authorization": f"Bearer {token}"},
         )
         assert edited.status_code == 200, edited.text
-        assert (tmp_path / kept.removeprefix("/uploads/")).exists()
-        assert not (tmp_path / removed.removeprefix("/uploads/")).exists()
+        assert _photo_exists(kept)
+        assert not _photo_exists(removed)
 
 
 def test_reviews_show_ratings_names_and_reviewed_bookings():
@@ -1288,8 +1306,7 @@ def test_password_change_needs_the_current_password():
         assert (login("SecurePass123!"), login("BrandNewPass1!")) == (401, 200)
 
 
-def test_profile_picture_upload_replace_and_remove(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+def test_profile_picture_upload_replace_and_remove():
     with TestClient(app) as client:
         headers = {"Authorization": f"Bearer {_register(client, 'student', 'Picture Person')}"}
         url = "/api/v1/auth/me/avatar"
@@ -1299,12 +1316,12 @@ def test_profile_picture_upload_replace_and_remove(monkeypatch, tmp_path):
 
         assert client.get("/api/v1/auth/me", headers=headers).json()["avatar_url"] is None
         first = upload().json()["avatar_url"]
-        assert (tmp_path / first.removeprefix("/uploads/")).exists()
+        assert _photo_exists(first)
         assert upload(b"<html></html>").status_code == 415
         assert client.get("/api/v1/auth/me", headers=headers).json()["avatar_url"] == first
 
         second = upload().json()["avatar_url"]
-        assert not (tmp_path / first.removeprefix("/uploads/")).exists()
+        assert not _photo_exists(first)
 
         # An owner putting the picture on a listing and taking it off again must not delete it.
         owner_token, (listing_id,) = _owner_with_verified_listings(client, [{"image_urls": [second]}])
@@ -1314,15 +1331,14 @@ def test_profile_picture_upload_replace_and_remove(monkeypatch, tmp_path):
             headers={"Authorization": f"Bearer {owner_token}"},
         )
         assert edited.status_code == 200, edited.text
-        assert (tmp_path / second.removeprefix("/uploads/")).exists()
+        assert _photo_exists(second)
 
         assert client.delete(url, headers=headers).json()["avatar_url"] is None
-        assert list(tmp_path.iterdir()) == []
+        assert _raw_collection("images").count_documents({}) == 0
         assert client.delete(url, headers=headers).status_code == 200
 
 
-def test_booking_contacts_include_profile_pictures(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+def test_booking_contacts_include_profile_pictures():
     with TestClient(app) as client:
         owner_token, (listing_id,) = _owner_with_verified_listings(client, [{}])
         owner = {"Authorization": f"Bearer {owner_token}"}
@@ -1354,7 +1370,12 @@ def test_booking_contacts_include_profile_pictures(monkeypatch, tmp_path):
 
 def _catch_emails(monkeypatch) -> list:
     sent = []
-    monkeypatch.setattr("app.services.email._deliver", sent.append)
+
+    def deliver(message) -> None:
+        if message["Subject"] != "Confirm your UniNest email address":
+            sent.append(message)
+
+    monkeypatch.setattr("app.services.email._deliver", deliver)
     return sent
 
 

@@ -2,10 +2,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
-from starlette.concurrency import run_in_threadpool
 
-MAX_SIZE = 5 * 1024 * 1024
+from app.models.stored_image import StoredImage
+
+# The website shrinks photos to well under this before sending them.
+MAX_SIZE = 2 * 1024 * 1024
 UPLOAD_URL_PREFIX = "/uploads/"
+CONTENT_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 
 def detect_image_type(content: bytes) -> str | None:
@@ -19,21 +22,16 @@ def detect_image_type(content: bytes) -> str | None:
     return None
 
 
-async def save_image(file: UploadFile, upload_dir: str = "uploads") -> str:
+async def save_image(file: UploadFile) -> str:
+    """Keep an uploaded photo in the database and return its URL."""
     content = await file.read(MAX_SIZE + 1)
     if len(content) > MAX_SIZE:
-        raise HTTPException(status_code=413, detail="Image must be 5 MB or smaller")
+        raise HTTPException(status_code=413, detail="Image must be 2 MB or smaller")
     suffix = detect_image_type(content)
     if suffix is None:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and WebP images are allowed")
-    target_dir = Path(upload_dir)
     name = f"{uuid4().hex}{suffix}"
-
-    def write() -> None:
-        target_dir.mkdir(parents=True, exist_ok=True)
-        (target_dir / name).write_bytes(content)
-
-    await run_in_threadpool(write)
+    await StoredImage(id=name, content_type=CONTENT_TYPES[suffix], content=content).insert()
     return f"{UPLOAD_URL_PREFIX}{name}"
 
 

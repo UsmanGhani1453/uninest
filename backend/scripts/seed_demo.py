@@ -1,12 +1,11 @@
 """Add six verified sample listings, with photos, for demos and local development.
 
 Run from the backend folder: python -m scripts.seed_demo
-It uses DATABASE_NAME and UPLOAD_DIR from the environment or .env, like the app.
+It uses MONGODB_URL and DATABASE_NAME from the environment or .env, like the app.
 Running it again adds only what is missing, so it never creates duplicates.
 """
 
 import asyncio
-import shutil
 from datetime import datetime, timezone
 from getpass import getpass
 from pathlib import Path
@@ -16,9 +15,9 @@ from pymongo import AsyncMongoClient
 
 from app.core.config import settings
 from app.core.security import hash_password
-from app.models import Booking, Listing, Notification, Review, User
+from app.models import DOCUMENT_MODELS, Listing, StoredImage, User
 from app.models.listing import ListingRoom
-from app.services.storage import UPLOAD_URL_PREFIX
+from app.services.storage import CONTENT_TYPES, UPLOAD_URL_PREFIX
 
 DEMO_OWNER_EMAIL = "demo.owner@example.com"
 DEMO_OWNER_NAME = "Demo Owner"
@@ -136,13 +135,14 @@ DEMO_LISTINGS = [
 ]
 
 
-def copy_photo(name: str, upload_dir: Path) -> str:
-    """Copy a demo photo into the upload folder once and return its public URL."""
+async def store_photo(name: str) -> str:
+    """Put a demo photo in the database once and return its public URL."""
     stored_name = f"demo-{name}"
-    target = upload_dir / stored_name
-    if not target.exists():
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(PHOTO_DIR / name, target)
+    if not await StoredImage.get(stored_name):
+        photo = PHOTO_DIR / name
+        await StoredImage(
+            id=stored_name, content_type=CONTENT_TYPES[photo.suffix], content=photo.read_bytes()
+        ).insert()
     return f"{UPLOAD_URL_PREFIX}{stored_name}"
 
 
@@ -153,7 +153,7 @@ async def seed(ask_password) -> tuple[bool, int]:
         await client.admin.command("ping")
         await init_beanie(
             database=client[settings.DATABASE_NAME],
-            document_models=[User, Listing, Booking, Review, Notification],
+            document_models=DOCUMENT_MODELS,
         )
 
         owner = await User.find_one(User.email == DEMO_OWNER_EMAIL)
@@ -164,13 +164,13 @@ async def seed(ask_password) -> tuple[bool, int]:
                 email=DEMO_OWNER_EMAIL,
                 password_hash=hash_password(ask_password()),
                 role="owner",
+                is_verified=True,
             )
             await owner.insert()
         elif owner.role != "owner":
             raise ValueError(f"{DEMO_OWNER_EMAIL} exists but is not an owner account; nothing was added.")
 
         owner_id = str(owner.id)
-        upload_dir = Path(settings.UPLOAD_DIR)
         added = 0
         for spec in DEMO_LISTINGS:
             if await Listing.find_one(Listing.owner_id == owner_id, Listing.title == spec["title"]):
@@ -186,7 +186,7 @@ async def seed(ask_password) -> tuple[bool, int]:
                 area=spec["area"],
                 university_names=spec["university_names"],
                 amenities=spec["amenities"],
-                image_urls=[copy_photo(spec["photo"], upload_dir)],
+                image_urls=[await store_photo(spec["photo"])],
                 bedrooms=len(rooms),
                 bathrooms=spec["bathrooms"],
                 capacity=sum(room.seat_count for room in rooms),

@@ -11,6 +11,17 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Ready for free hosting — 2026-12-22
+
+- Added `render.yaml` and a step-by-step guide (`docs/13-going-live.md`) for running UniNest on the free plans of Render, MongoDB Atlas and Brevo.
+- New accounts must confirm their email address before booking or listing. Accounts created earlier must too: sign in and choose "Send a new link".
+- After 10 wrong passwords for an account from one address, sign-in is refused for up to 15 minutes. Sign-ups, reset emails and uploads are limited as well.
+- Outside local use, the API refuses to start with unsafe settings, such as the example secret key.
+- New photos are kept in the database and shrunk before upload, so owners can choose photos up to 25 MB. Photos never saved to a listing are deleted after two days.
+- `python -m scripts.backup` saves the database to a file, or restores one into an empty database.
+- The site says so when the server is slow to answer because it's waking up.
+- Fixed: editing a sample listing failed because its photo names were refused.
+
 ## Emails to students about their bookings — 2026-12-22
 
 - Students get an email when their request is approved, declined or closed unanswered, and when the owner or an admin cancels their booking. Cancelling it themselves sends nothing.

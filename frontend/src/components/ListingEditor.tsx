@@ -7,12 +7,14 @@ import { messageOf } from '../format'
 import { Icon } from './Icon'
 import { emptyListingDraft, formToPayload } from '../listing-form'
 import type { ListingDraft, ListingForm } from '../listing-form'
+import { prepareListingPhoto } from '../photos'
 
 // The map library is large, so the pin map loads only with the form.
 const PinPicker = lazy(() => import('./PinPicker'))
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+// Photos are shrunk before upload; this only stops files too big for a phone to open.
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024
 
 type ListingEditorProps = {
   token: string
@@ -78,7 +80,7 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
     if (!files) return
     const selected = Array.from(files)
     if (selected.some((file) => !IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES)) {
-      showError('Choose JPEG, PNG, or WebP images that are 5 MB or smaller.')
+      showError('Choose JPEG, PNG, or WebP images that are 25 MB or smaller.')
       return
     }
     clearError()
@@ -90,7 +92,9 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
     setLoading(true)
     clearError()
     try {
-      const uploadedImageUrls = await Promise.all(newImages.map((file) => api.uploadListingImage(token, file)))
+      const uploadedImageUrls: string[] = []
+      // One at a time: opening several large photos at once can be too much for a phone.
+      for (const file of newImages) uploadedImageUrls.push(await api.uploadListingImage(token, await prepareListingPhoto(file)))
       const imageUrls = [...form.image_urls, ...uploadedImageUrls]
       if (uploadedImageUrls.length > 0) {
         // Keep uploaded photos in the form, so a failed save doesn't upload them again.
@@ -152,7 +156,7 @@ export function ListingEditor({ token, draft, onDraftChange, onSaved }: ListingE
         </fieldset>
         <label>Nearby universities <small>Separate multiple values with commas</small><input value={form.university_names} onChange={(event) => updateForm({ university_names: event.target.value })} placeholder="UOL, GCU" /></label>
         <label>Amenities <small>Separate multiple values with commas</small><input value={form.amenities} onChange={(event) => updateForm({ amenities: event.target.value })} placeholder="WiFi, laundry, furnished" /></label>
-        <label>Property photos <small>Choose JPEG, PNG, or WebP images (5 MB max each)</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={loading} onChange={(event) => { selectImages(event.currentTarget.files); event.currentTarget.value = '' }} /></label>
+        <label>Property photos <small>Choose JPEG, PNG, or WebP images (25 MB max each)</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={loading} onChange={(event) => { selectImages(event.currentTarget.files); event.currentTarget.value = '' }} /></label>
         {(form.image_urls.length > 0 || newImages.length > 0) && <div className="listing-image-previews">
           {form.image_urls.map((imageUrl, index) => (
             <div className="listing-image-preview" key={`${imageUrl}-${index}`}>

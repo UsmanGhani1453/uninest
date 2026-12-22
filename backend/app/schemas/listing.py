@@ -8,7 +8,7 @@ from app.models.listing import MapPin
 
 AccommodationType = Literal["hostel", "apartment", "room"]
 
-_UPLOADED_IMAGE = re.compile(r"/uploads/[0-9a-f]{32}\.(jpg|png|webp)")
+_UPLOADED_IMAGE = re.compile(r"/uploads/([0-9a-f]{32}|demo-[a-z-]+)\.(jpg|png|webp)")
 
 
 def _check_image_url(value: str) -> str:

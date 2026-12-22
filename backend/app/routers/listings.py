@@ -5,7 +5,6 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from beanie import PydanticObjectId
 from pymongo.errors import PyMongoError
-from app.core.config import settings
 from app.core.dependencies import get_optional_user, require_roles
 from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
@@ -15,6 +14,8 @@ from app.schemas.listing import ListingCreate, ListingUpdate, ListingResponse
 from app.models.review import Review
 from app.services.amenities import AmenityFilter, amenity_query
 from app.services.areas import distance_m, find_area, find_university, listing_point, nearby_places
+from app.services.attempts import Limit, count_attempt
+from app.services.email_confirmation import require_confirmed_email
 from app.services.ratings import RatingSummary, rating_summaries
 from app.services.storage import save_image
 from app.services.uploads import delete_unused_uploads
@@ -167,7 +168,9 @@ async def upload_listing_image(
     file: UploadFile = File(...),
     user: User = Depends(require_roles("owner", "admin")),
 ):
-    return {"url": await save_image(file, settings.UPLOAD_DIR)}
+    require_confirmed_email(user)
+    await count_attempt(Limit("upload", str(user.id), 60, 60))
+    return {"url": await save_image(file)}
 
 
 @router.get("/{listing_id}", response_model=ListingResponse)
@@ -188,6 +191,7 @@ async def get_listing(listing_id: str, user: User | None = Depends(get_optional_
 
 @router.post("", response_model=ListingResponse, status_code=201)
 async def create_listing(payload: ListingCreate, user: User = Depends(require_roles("owner", "admin"))):
+    require_confirmed_email(user)
     room_data = [room.model_dump(exclude={"id"}) for room in payload.rooms]
     total_seats = sum(room["seat_count"] for room in room_data)
     item = Listing(

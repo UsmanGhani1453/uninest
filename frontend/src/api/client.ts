@@ -13,6 +13,7 @@ export type User = {
   phone: string | null
   /** Missing from sessions saved before profile pictures existed. */
   avatar_url?: string | null
+  /** Whether they have confirmed their email address. */
   is_verified: boolean
 }
 
@@ -151,6 +152,33 @@ export function setUnauthorizedHandler(handler: ((token: string) => void) | null
   unauthorizedHandler = handler
 }
 
+const SLOW_AFTER_MS = 5000
+let slowRequests = 0
+let slowServerHandler: ((slow: boolean) => void) | null = null
+
+/** Called when answers start taking long, and again when they stop. Free hosting takes a minute to wake up. */
+export function setSlowServerHandler(handler: ((slow: boolean) => void) | null) {
+  slowServerHandler = handler
+}
+
+async function fetchAndNoticeDelay(url: string, init: RequestInit) {
+  let slow = false
+  const timer = setTimeout(() => {
+    slow = true
+    slowRequests += 1
+    slowServerHandler?.(true)
+  }, SLOW_AFTER_MS)
+  try {
+    return await fetch(url, init)
+  } finally {
+    clearTimeout(timer)
+    if (slow) {
+      slowRequests -= 1
+      slowServerHandler?.(slowRequests > 0)
+    }
+  }
+}
+
 // FastAPI sends a string for HTTPException and a list of issues for validation errors (422).
 function errorMessage(body: ErrorBody, fallback: string) {
   const detail = body?.detail
@@ -177,7 +205,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (options.body !== undefined) headers.set('Content-Type', 'application/json')
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchAndNoticeDelay(`${API_BASE_URL}${path}`, {
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -208,6 +236,9 @@ export const api = {
     request<{ detail: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
   resetPassword: (token: string, newPassword: string) =>
     request<void>('/auth/reset-password', { method: 'POST', body: { token, new_password: newPassword } }),
+  confirmEmail: (token: string) => request<void>('/auth/confirm-email', { method: 'POST', body: { token } }),
+  resendConfirmation: (token: string) =>
+    request<void>('/auth/me/confirmation-email', { method: 'POST', token }),
   me: (token: string) => request<User>('/auth/me', { token }),
   updateProfile: (token: string, data: { full_name: string; phone: string }) =>
     request<User>('/auth/me', { method: 'PUT', token, body: data }),

@@ -18,7 +18,7 @@ MIN_GAP = timedelta(minutes=1)
 MAX_PER_HOUR = 5
 
 
-def _hash(token: str) -> str:
+def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -35,7 +35,7 @@ async def send_reset_link(email: str) -> None:
         return
 
     token = secrets.token_urlsafe(32)
-    reset = PasswordReset(user_id=str(user.id), token_hash=_hash(token))
+    reset = PasswordReset(user_id=str(user.id), token_hash=hash_token(token))
     await reset.insert()
     # After "#", the token never reaches web server logs or other sites.
     link = f"{settings.frontend_url}/reset-password#token={token}"
@@ -60,7 +60,7 @@ async def use_reset_token(token: str) -> User | None:
     """Return the account a valid link belongs to, and use the link up."""
     # Finding and deleting in one step means two requests can't both use the same link.
     found = await PasswordReset.get_pymongo_collection().find_one_and_delete({
-        "token_hash": _hash(token),
+        "token_hash": hash_token(token),
         "created_at": {"$gt": datetime.now(timezone.utc) - RESET_LINK_LIFETIME},
     })
     if not found:

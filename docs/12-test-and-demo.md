@@ -126,9 +126,9 @@ For a browser-only test link, use the local staging gateway and an ngrok HTTPS t
 
 ## Known demo limitations
 
-- The project has no permanent production deployment or real email/payment provider configured.
+- The project is not online yet and has no payment provider. `docs/13-going-live.md` explains how to put it online.
 - A temporary invite-only test link requires the local staging setup above and is available only while the host computer and services are running.
-- Uploaded listing photos are stored in the backend's local uploads directory; external object storage is not configured.
+- Uploaded photos are stored in the database. Ones uploaded before that change stay in `backend/uploads` and are not included in backups.
 - Search is intended for a modest demo dataset, not production-scale inventory.
 - Map locations are approximate: each listing is placed at the centre of its area, and areas OpenStreetMap doesn't know (for example "Cantt") aren't shown on the map. The map needs an internet connection for its tiles.
 - The MongoDB volume persists between runs. Do not remove the volume if you need to keep local demo records.

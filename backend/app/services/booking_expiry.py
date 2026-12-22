@@ -12,6 +12,7 @@ from app.models.booking import Booking
 from app.models.listing import Listing
 from app.models.notification import Notification
 from app.services.booking_emails import email_reminder, email_student_update
+from app.services.uploads import delete_abandoned_uploads
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -117,7 +118,8 @@ async def follow_up_requests(client: AsyncMongoClient) -> None:
             if closed:
                 logger.info("Closed %d unanswered booking request(s)", closed)
             await remind_owners()
+            await delete_abandoned_uploads()
         except Exception:
             # Whatever went wrong, one bad check mustn't end the checks for good.
-            logger.exception("Could not check for unanswered booking requests")
+            logger.exception("Could not finish the regular checks")
         await asyncio.sleep(CHECK_EVERY.total_seconds())

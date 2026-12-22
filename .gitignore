@@ -9,3 +9,6 @@ __pycache__/
 
 # Photos uploaded through the running app
 backend/uploads/
+
+# Copies of the database, which hold personal details
+backend/backups/

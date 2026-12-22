@@ -27,6 +27,7 @@ Still to decide after the MVP:
 - Booking requests, approvals, rejections, and cancellations create persistent in-app notifications for the relevant student, owner, and administrators. Users can see their latest 50 notifications, unread counts, and mark notifications read.
 - In-app notifications are polled while signed in; they are not real-time push notifications.
 - A request the owner hasn't answered after 7 days (`BOOKING_REQUEST_DAYS`) closes by itself with status `expired`. The student and owner are notified, and the student can ask again.
+- Students must confirm their email address before requesting a place, and owners before adding a listing. Resetting a password by email confirms it too.
 - Owners can delete a listing with no unanswered requests and no current or upcoming stays. Its photos and reviews go too; past bookings stay in both sides' history.
 - Owners are emailed when a request arrives and once more a day before it closes.
 - Students are emailed when a request is approved (with the owner's contact details), declined or closed, and when the owner or an admin cancels their booking.

@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import type { User } from '../api/client'
 import type { Session } from '../app-context'
 import { useApp } from '../app-context'
-import { prepareAvatar } from '../avatar-image'
+import { prepareAvatar } from '../photos'
 import { Avatar } from '../components/Avatar'
 import { messageOf } from '../format'
 

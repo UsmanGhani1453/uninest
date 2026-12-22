@@ -36,6 +36,9 @@ Open:
 - Requests not answered within `BOOKING_REQUEST_DAYS` (7) close by themselves. The running API checks at startup and every 10 minutes; no separate job is needed.
 - Booking requests, decisions, and cancellations create persistent in-app notifications for the relevant student, owner, and admins. Users can review their latest notifications and mark them read.
 - Booking commission is snapshotted at 20% of one month's seat rent; no real payment is processed.
-- OTP, production email, real payments, map/geospatial search, and full moderation workflows are not implemented yet.
+- New students and owners must confirm their email address before booking or listing. The link arrives in Mailpit locally.
+- Repeated wrong passwords, sign-ups and uploads are limited; the app answers 429 with how long to wait.
+- Photos are kept in the database. `python -m scripts.backup save` copies the whole database to `backups/`.
+- Phone verification, real payments, and full moderation workflows are not implemented yet.
 - Password reset and booking request emails go to Mailpit by default. For real delivery, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` and `FRONTEND_URL` in `.env`.
-- Before deployment, use a strong random `JWT_SECRET`, restrict CORS, add rate limits and email verification, and configure real payment/email providers.
+- To put UniNest online, follow `docs/13-going-live.md`. With `ENVIRONMENT=production` the API refuses to start with unsafe settings.

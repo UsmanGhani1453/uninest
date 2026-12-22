@@ -6,7 +6,7 @@ from pymongo import AsyncMongoClient
 
 from app.core.config import settings
 from app.core.security import hash_password
-from app.models import Booking, Listing, Notification, Review, User
+from app.models import DOCUMENT_MODELS, User
 
 
 async def create_admin(full_name: str, email: str, password: str) -> None:
@@ -15,7 +15,7 @@ async def create_admin(full_name: str, email: str, password: str) -> None:
         await client.admin.command("ping")
         await init_beanie(
             database=client[settings.DATABASE_NAME],
-            document_models=[User, Listing, Booking, Review, Notification],
+            document_models=DOCUMENT_MODELS,
         )
         normalized_email = email.strip().lower()
         if await User.find_one(User.email == normalized_email):
@@ -26,6 +26,7 @@ async def create_admin(full_name: str, email: str, password: str) -> None:
             email=normalized_email,
             password_hash=hash_password(password),
             role="admin",
+            is_verified=True,
         )
         await user.insert()
     finally:

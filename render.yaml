@@ -1,0 +1,68 @@
+# Runs UniNest on Render's free plan. Steps: docs/13-going-live.md
+# Values marked "sync: false" are typed into Render, never saved here.
+services:
+  - type: web
+    name: uninest-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.7
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_NAME
+        value: uninest
+      - key: JWT_SECRET
+        generateValue: true
+      # Render's network sets this header itself, so visitors can't fake it.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      # Render's free plan blocks the usual email ports (25, 465 and 587).
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: 2525
+      - key: SMTP_SECURITY
+        value: starttls
+      - key: MONGODB_URL
+        sync: false
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  - type: web
+    name: uninest
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: 24.21.0
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      # Every page is the same app, so links such as /bookings must load it too.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

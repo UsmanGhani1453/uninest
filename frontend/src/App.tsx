@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { setUnauthorizedHandler } from './api/client'
+import { setSlowServerHandler, setUnauthorizedHandler } from './api/client'
 import type { Listing, User } from './api/client'
 import { AppContext } from './app-context'
 import type { AppActions, Session } from './app-context'
 import { Brand } from './components/Brand'
+import { ConfirmEmailNotice } from './components/ConfirmEmailNotice'
 import { Header } from './components/Header'
 import { WelcomeDialog } from './components/WelcomeDialog'
 import { emptyListingDraft } from './listing-form'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { BrowsePage } from './pages/BrowsePage'
+import { ConfirmEmailPage } from './pages/ConfirmEmailPage'
 import { ListingDetailPage } from './pages/ListingDetailPage'
 import { OwnerDashboard } from './pages/OwnerDashboard'
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages'
@@ -38,6 +40,7 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [slowServer, setSlowServer] = useState(false)
   const [welcomeUser, setWelcomeUser] = useState<User | null>(null)
   // The listing clicked in search results, so its page can show it without fetching again.
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null)
@@ -136,6 +139,11 @@ function App() {
     return () => setUnauthorizedHandler(null)
   }, [session, signOut])
 
+  useEffect(() => {
+    setSlowServerHandler(setSlowServer)
+    return () => setSlowServerHandler(null)
+  }, [])
+
   const actions = useMemo<AppActions>(() => ({
     session,
     loading,
@@ -155,7 +163,11 @@ function App() {
           <div className="alerts">
             {error && <div className="alert alert-error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError('')}>×</button></div>}
             {notice && <div className="alert alert-success" role="status"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice('')}>×</button></div>}
+            {slowServer && <div className="alert alert-info" role="status"><span>The server is waking up. This can take about a minute.</span></div>}
           </div>
+          {session && !session.user.is_verified && session.user.role !== 'admin' && page !== 'confirm' && (
+            <ConfirmEmailNotice key={session.user.id} session={session} onUserChange={updateUser} />
+          )}
           {loading && <div className="loading-bar" aria-label="Loading" />}
 
           {page === 'browse' && (
@@ -180,6 +192,7 @@ function App() {
           {page === 'student' && session?.user.role === 'student' && <StudentBookingsPage session={session} />}
           {page === 'forgot' && <ForgotPasswordPage />}
           {page === 'reset' && <ResetPasswordPage onReset={finishPasswordReset} />}
+          {page === 'confirm' && <ConfirmEmailPage onUserChange={updateUser} />}
           {page === 'profile' && session && <ProfilePage key={session.user.id} session={session} onUserChange={updateUser} />}
           {page === 'admin' && session?.user.role === 'admin' && <AdminPage session={session} />}
         </main>

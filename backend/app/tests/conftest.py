@@ -8,10 +8,21 @@ from app.core.config import settings
 
 
 @pytest.fixture(autouse=True)
-def sent_emails(monkeypatch) -> list:
+def confirmation_emails() -> list:
+    """The emails that signing up sends, kept apart so other tests can count their own."""
+    return []
+
+
+@pytest.fixture(autouse=True)
+def sent_emails(monkeypatch, confirmation_emails) -> list:
     """Collects emails instead of sending them, so tests never reach a real inbox."""
     sent = []
-    monkeypatch.setattr("app.services.email._deliver", sent.append)
+
+    def deliver(message) -> None:
+        is_confirmation = message["Subject"] == "Confirm your UniNest email address"
+        (confirmation_emails if is_confirmation else sent).append(message)
+
+    monkeypatch.setattr("app.services.email._deliver", deliver)
     return sent
 
 

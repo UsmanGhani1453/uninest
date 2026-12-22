@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     APP_NAME: str = "UniNest API"
-    ENVIRONMENT: str = "local"
+    # Anything but "local" refuses to start with unsafe settings; see core/production.py.
+    ENVIRONMENT: Literal["local", "staging", "production"] = "local"
     API_V1_PREFIX: str = "/api/v1"
     FRONTEND_ORIGINS: str = "http://localhost:5173"
     MONGODB_URL: str = "mongodb://localhost:27017/uninest?directConnection=true"
@@ -17,7 +18,10 @@ class Settings(BaseSettings):
     BOOKING_COMMISSION_RATE: float = 0.20
     # Owners have this long to answer a request before it closes by itself.
     BOOKING_REQUEST_DAYS: int = Field(default=7, ge=1)
+    # Photos are kept in the database. This folder holds only ones uploaded before that.
     UPLOAD_DIR: str = "uploads"
+    # The header a trusted proxy puts the visitor's address in. Blank uses the connection's own address.
+    CLIENT_IP_HEADER: str = ""
     # Where links in emails point; blank means the first of FRONTEND_ORIGINS.
     FRONTEND_URL: str = ""
     # The defaults deliver to Mailpit, the local test inbox from docker-compose.yml.
@@ -32,7 +36,7 @@ class Settings(BaseSettings):
 
     @property
     def frontend_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.FRONTEND_ORIGINS.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.FRONTEND_ORIGINS.split(",") if origin.strip()]
 
     @property
     def frontend_url(self) -> str:

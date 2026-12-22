@@ -1,24 +1,21 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
-from pathlib import Path
 
 from beanie import init_beanie
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from pymongo import AsyncMongoClient
 
 from app.core.config import settings
-from app.models import Booking, Listing, Notification, PasswordReset, Review, User
-from app.routers import admin, areas, auth, bookings, listings, notifications, reviews
+from app.core.production import check_settings
+from app.models import DOCUMENT_MODELS
+from app.routers import admin, areas, auth, bookings, listings, notifications, reviews, uploads
 from app.services.booking_expiry import follow_up_requests
-
-UPLOAD_PATH = Path(settings.UPLOAD_DIR)
-UPLOAD_PATH.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_settings(settings)
     client = AsyncMongoClient(
         settings.MONGODB_URL,
         serverSelectionTimeoutMS=5000,
@@ -28,7 +25,7 @@ async def lifespan(app: FastAPI):
     await client.admin.command("ping")
     await init_beanie(
         database=client[settings.DATABASE_NAME],
-        document_models=[User, Listing, Booking, Review, Notification, PasswordReset],
+        document_models=DOCUMENT_MODELS,
     )
     app.state.mongo_client = client
     follow_up_task = asyncio.create_task(follow_up_requests(client))
@@ -47,8 +44,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_PATH)), name="uploads")
 
+app.include_router(uploads.router)
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(listings.router, prefix=settings.API_V1_PREFIX)
 app.include_router(areas.router, prefix=settings.API_V1_PREFIX)

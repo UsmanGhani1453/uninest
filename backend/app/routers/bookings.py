@@ -15,6 +15,7 @@ from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
+from app.services.email_confirmation import require_confirmed_email
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -182,6 +183,7 @@ async def create_booking(
     tasks: BackgroundTasks,
     user: User = Depends(require_roles("student")),
 ):
+    require_confirmed_email(user)
     if payload.move_in_date < date.today():
         raise HTTPException(status_code=422, detail="Move-in date cannot be in the past")
     if not PydanticObjectId.is_valid(payload.listing_id):
