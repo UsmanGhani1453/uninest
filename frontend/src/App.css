@@ -1789,6 +1789,16 @@ p.sign-in-prompt,
   border-top: 1px solid var(--border);
 }
 
+.pay-online {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.pay-online p {
+  margin: 0;
+}
+
 .booking-payments-heading {
   display: flex;
   flex-wrap: wrap;

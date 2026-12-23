@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     SMTP_USERNAME: str = ""
     SMTP_PASSWORD: str = ""
     EMAIL_FROM: str = "UniNest <no-reply@uninest.example>"
+    # Keys of a Safepay TEST account. Online deposits are off while either is blank.
+    SAFEPAY_PUBLIC_KEY: str = ""
+    SAFEPAY_SECRET_KEY: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

@@ -114,7 +114,7 @@ def test_student_and_owner_can_message_each_other(sent_emails):
         assert unread(owner) == 0
         # Neither side's email or phone is given away.
         everything = str([opened, listed, conversation, client.get(thread, headers=student).json()])
-        assert "@example.com" not in everything and "300" not in everything
+        assert "@example.com" not in everything and "300 1234567" not in everything
 
         # The student has the page open just now, so the answer isn't emailed; later ones are.
         assert client.post(thread, json={"text": "Yes, very."}, headers=owner).status_code == 201

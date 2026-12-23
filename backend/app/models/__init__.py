@@ -11,13 +11,15 @@ from app.models.saved_place import SavedPlace
 from app.models.conversation import Conversation, Message
 from app.models.safety import Block, Report
 from app.models.payment import Payment
+from app.models.online_checkout import OnlineCheckout
 
 DOCUMENT_MODELS = [
     User, Listing, Booking, Review, Notification, PasswordReset, EmailConfirmation, StoredImage, AttemptCount,
-    SavedPlace, Conversation, Message, Block, Report, Payment,
+    SavedPlace, Conversation, Message, Block, Report, Payment, OnlineCheckout,
 ]
 
 __all__ = [
     "User", "Listing", "Booking", "Review", "Notification", "PasswordReset", "EmailConfirmation",
-    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "Block", "Report", "Payment", "DOCUMENT_MODELS",
+    "StoredImage", "AttemptCount", "SavedPlace", "Conversation", "Message", "Block", "Report", "Payment", "OnlineCheckout",
+    "DOCUMENT_MODELS",
 ]

@@ -10,8 +10,8 @@ from app.core.config import settings
 from app.core.production import check_settings
 from app.models import DOCUMENT_MODELS
 from app.routers import (
-    admin, areas, auth, bookings, conversations, listings, notifications, payments, reviews, saved, scheduled,
-    uploads,
+    admin, areas, auth, bookings, conversations, listings, notifications, online_payments, payments, reviews,
+    saved, scheduled, uploads,
 )
 from app.services.booking_expiry import follow_up_requests
 
@@ -62,6 +62,7 @@ app.include_router(listings.router, prefix=settings.API_V1_PREFIX)
 app.include_router(areas.router, prefix=settings.API_V1_PREFIX)
 app.include_router(bookings.router, prefix=settings.API_V1_PREFIX)
 app.include_router(payments.router, prefix=settings.API_V1_PREFIX)
+app.include_router(online_payments.router, prefix=settings.API_V1_PREFIX)
 app.include_router(saved.router, prefix=settings.API_V1_PREFIX)
 app.include_router(conversations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)

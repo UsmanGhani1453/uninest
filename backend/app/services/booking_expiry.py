@@ -12,6 +12,7 @@ from app.models.booking import Booking
 from app.models.listing import Listing
 from app.models.notification import Notification
 from app.services.booking_emails import email_reminder, email_student_update
+from app.services.online_payments import settle_open_checkouts
 from app.services.uploads import delete_abandoned_uploads
 
 logger = logging.getLogger("uvicorn.error")
@@ -116,6 +117,7 @@ async def check_once(client: AsyncMongoClient) -> None:
         logger.info("Closed %d unanswered booking request(s)", closed)
     await remind_owners()
     await delete_abandoned_uploads()
+    await settle_open_checkouts()
 
 
 async def follow_up_requests(client: AsyncMongoClient) -> None:

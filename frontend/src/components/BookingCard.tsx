@@ -62,7 +62,7 @@ export function BookingCard({ booking, onChange, onReload, ownerView = false }: 
       <p className="booking-estimate">
         {ownerView && booking.commission_amount_snapshot !== undefined && booking.commission_rate_snapshot !== undefined
           && `Commission estimate: ${money(booking.commission_amount_snapshot)} (${Math.round(booking.commission_rate_snapshot * 100)}% of one month’s seat rent)${booking.commission_is_due ? ', counted because a month’s rent was received' : ''}. `}
-        UniNest doesn’t collect payments.
+        {!booking.can_pay_online && !booking.payments.some((payment) => payment.method === 'online') && 'UniNest doesn’t collect payments.'}
       </p>
       {booking.status === 'pending' && booking.expires_at && (
         <p className="booking-deadline"><Icon name="clock" size={16} /> {ownerView

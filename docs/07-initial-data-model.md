@@ -100,6 +100,10 @@ This is a conceptual starting point, not a finalized schema. Final entities depe
 ### listings: samples
 - is_sample (true for an example that isn't a real place, otherwise empty)
 
+### online_checkouts
+- tracker (unique), booking_id, student_id, amount
+- paid_at (empty until Safepay confirms the payment), created_at
+
 ### blocks
 - id
 - blocker_id

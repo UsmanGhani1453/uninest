@@ -20,6 +20,7 @@ class Notification(Document):
         "payment_recorded",
         "payment_removed",
         "payment_questioned",
+        "payment_online",
     ]
     title: str
     message: str

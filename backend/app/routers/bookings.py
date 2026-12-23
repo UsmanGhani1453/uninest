@@ -11,16 +11,18 @@ from app.core.dependencies import get_current_user, require_roles
 from app.models.booking import Booking
 from app.models.listing import Listing, ListingRoom
 from app.models.notification import Notification
-from app.models.payment import Payment
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate
+from app.services import safepay
 from app.services.accounts import suspended_owner_ids
 from app.services.after_reply import do_after_reply
 from app.services.blocks import is_blocked_between
 from app.services.booking_emails import email_new_request, email_student_update, request_expires_at
 from app.services.email_confirmation import require_confirmed_email
-from app.services.payments import commission_is_due, payment_dict, payments_by_booking
+from app.services.payments import (
+    AnyPayment, commission_is_due, deposit_is_recorded, payment_dict, payments_by_booking,
+)
 from app.services.samples import refuse_sample
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
@@ -110,7 +112,7 @@ def booking_dict(
     has_review: bool = False,
     owner: User | None = None,
     include_commission: bool = False,
-    payments: Iterable[Payment] = (),
+    payments: Iterable[AnyPayment] = (),
 ) -> dict:
     """Serialize a booking.
 
@@ -134,6 +136,10 @@ def booking_dict(
         "listing_title": listing.title if listing else None,
         "has_review": has_review,
         "payments": [payment_dict(payment) for payment in payments],
+        "can_pay_online": (
+            safepay.is_on() and item.status == "approved" and round(item.security_deposit_snapshot) > 0
+            and not deposit_is_recorded(payments)
+        ),
     }
     if include_commission:
         data["commission_rate_snapshot"] = item.commission_rate_snapshot

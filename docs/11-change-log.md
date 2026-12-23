@@ -11,6 +11,19 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## Online deposits in test mode — 2026-12-23
+
+- On the practice site, a student can pay the deposit of an approved booking on Safepay's test page. No real money moves, and it is off on the live site: staging and production refuse to start with Safepay keys.
+- A deposit counts only when Safepay itself says that the full amount was paid. If the student closes the page before coming back, the regular checks find the payment.
+- `Save Safepay keys.cmd` checks the keys of a Safepay test account and saves them, encrypted, on this computer.
+- Before real payments: a Safepay merchant account, a webhook, refunds, pages for terms, privacy, refunds and complaints, an answer on collecting deposits for owners, and new wording where the site says that no payments are taken online.
+
+## Practice copy — 2026-12-23
+
+- Double-click `Practise UniNest.cmd` for a practice copy on this computer, at http://localhost:5199. It has six realistic listings and an approved booking, so recording and questioning payments can be tried.
+- It uses its own database, `uninest_practice`, and refuses any database that isn't on this computer. Docker Desktop must be running.
+- The sign-in addresses and password are at the top of `backend/scripts/practice.py`.
+
 ## Marked sample listings — 2026-12-23
 
 - Five sample listings can fill the site until there are real ones. Every card and page says "Sample, not a real place", without a Verified badge or an address.

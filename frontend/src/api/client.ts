@@ -83,15 +83,16 @@ export type NearbyKind = 'university' | 'metro' | 'park' | 'hospital' | 'shoppin
 export type NearbyPlace = { name: string | null; m: number }
 
 export type PaymentKind = 'deposit' | 'rent'
+/** Ways to pay an owner directly. */
 export type PaymentMethod = 'cash' | 'bank' | 'jazzcash' | 'easypaisa' | 'other'
 
-/** Money an owner recorded as received directly from the student. */
+/** Money an owner recorded as received directly from the student, or a deposit paid online. */
 export type Payment = {
   id: string
   kind: PaymentKind
   amount: number
   paid_on: string
-  method: PaymentMethod
+  method: PaymentMethod | 'online'
   /** Why the student says this record is wrong. */
   question: string | null
   is_removed: boolean
@@ -120,6 +121,8 @@ export type Booking = {
   listing_title: string | null
   has_review?: boolean
   payments: Payment[]
+  /** The deposit can still be paid online. Only in test mode so far. */
+  can_pay_online?: boolean
   // Only sent to the listing owner and admins.
   commission_rate_snapshot?: number
   commission_amount_snapshot?: number
@@ -138,7 +141,7 @@ export type Booking = {
 
 export type Notification = {
   id: string
-  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected' | 'conversation_reported' | 'payment_recorded' | 'payment_removed' | 'payment_questioned'
+  event_type: 'booking_requested' | 'booking_approved' | 'booking_rejected' | 'booking_cancelled' | 'booking_expired' | 'listing_approved' | 'listing_rejected' | 'conversation_reported' | 'payment_recorded' | 'payment_removed' | 'payment_questioned' | 'payment_online'
   title: string
   message: string
   booking_id: string | null
@@ -341,8 +344,13 @@ export const api = {
   ownerBookings: (token: string) => request<Booking[]>('/bookings/owner', { token }),
   updateBooking: (token: string, id: string, status: 'approved' | 'rejected' | 'cancelled') =>
     request<Booking>(`/bookings/${encodeURIComponent(id)}/status`, { method: 'PATCH', token, body: { status } }),
-  recordPayment: (token: string, bookingId: string, payment: Pick<Payment, 'kind' | 'amount' | 'paid_on' | 'method'>) =>
+  recordPayment: (token: string, bookingId: string, payment: Pick<Payment, 'kind' | 'amount' | 'paid_on'> & { method: PaymentMethod }) =>
     request<Payment>(`/bookings/${encodeURIComponent(bookingId)}/payments`, { method: 'POST', token, body: payment }),
+  /** Returns the address of Safepay's payment page. */
+  startOnlineDeposit: (token: string, bookingId: string) =>
+    request<{ url: string }>(`/bookings/${encodeURIComponent(bookingId)}/online-deposit`, { method: 'POST', token }),
+  checkOnlinePayment: (token: string, tracker: string) =>
+    request<{ paid: boolean }>(`/online-payments/${encodeURIComponent(tracker)}/check`, { method: 'POST', token }),
   removePayment: (token: string, bookingId: string, id: string) =>
     request<void>(`/bookings/${encodeURIComponent(bookingId)}/payments/${encodeURIComponent(id)}`, { method: 'DELETE', token }),
   questionPayment: (token: string, bookingId: string, id: string, reason: string) =>

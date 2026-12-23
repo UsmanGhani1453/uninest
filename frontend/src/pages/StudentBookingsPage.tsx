@@ -10,9 +10,11 @@ import { messageOf } from '../format'
 import { useReload } from '../use-reload'
 
 export function StudentBookingsPage({ session }: { session: Session }) {
-  const { setLoading, showError, goTo } = useApp()
+  const { setLoading, showError, showNotice, goTo } = useApp()
   const [bookings, setBookings] = useState<Booking[]>([])
   const [reloadKey, reload] = useReload()
+  // Safepay sends the student back here and adds which payment it was.
+  const [returned] = useState(() => new URLSearchParams(window.location.search))
   const updateBookingStatus = useBookingStatusUpdater(session.token, reload)
 
   useEffect(() => {
@@ -33,6 +35,32 @@ export function StudentBookingsPage({ session }: { session: Session }) {
       active = false
     }
   }, [session.token, reloadKey, setLoading, showError])
+
+  useEffect(() => {
+    const tracker = returned.get('tracker')
+    if (!tracker && returned.get('payment') !== 'cancelled') return
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+    if (!tracker) {
+      showNotice('The online payment was not finished. You can try again.')
+      return
+    }
+    let active = true
+    const check = async () => {
+      try {
+        const { paid } = await api.checkOnlinePayment(session.token, tracker)
+        if (!active) return
+        if (paid) showNotice('Deposit paid online. The owner has been told.')
+        else showError('Safepay hasn’t confirmed this payment. Look here again in a few minutes before you pay again.')
+        reload()
+      } catch (error) {
+        if (active) showError(messageOf(error, 'Unable to check this payment.'))
+      }
+    }
+    void check()
+    return () => {
+      active = false
+    }
+  }, [returned, session.token, reload, showError, showNotice])
 
   return (
     <section className="content-section dashboard-section">

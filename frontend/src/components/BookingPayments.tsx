@@ -10,7 +10,9 @@ import { countedTotal, localDateString, longDate, messageOf, money, paymentMetho
 export function BookingPayments({ booking, session, onReload }: { booking: Booking; session: Session; onReload: () => void }) {
   const { showError, showNotice, clearError } = useApp()
   const [recording, setRecording] = useState(false)
+  const [opening, setOpening] = useState(false)
   const { role } = session.user
+  const paidOnline = booking.payments.some((payment) => payment.method === 'online')
   const canRecord = role === 'owner' && booking.status === 'approved'
   if (booking.payments.length === 0 && booking.status !== 'approved') return null
 
@@ -22,6 +24,19 @@ export function BookingPayments({ booking, session, onReload }: { booking: Booki
       onReload()
     } catch (error) {
       showError(messageOf(error, 'Unable to update this payment.'))
+    }
+  }
+
+  async function payOnline() {
+    clearError()
+    setOpening(true)
+    try {
+      const { url } = await api.startOnlineDeposit(session.token, booking.id)
+      window.location.assign(url)
+    } catch (error) {
+      setOpening(false)
+      showError(messageOf(error, 'Unable to open the payment page.'))
+      onReload()
     }
   }
 
@@ -46,17 +61,23 @@ export function BookingPayments({ booking, session, onReload }: { booking: Booki
         <h4>Payments</h4>
         {booking.payments.length > 0 && <span>Rent {money(countedTotal(booking, 'rent'))} · Deposit {money(countedTotal(booking, 'deposit'))}</span>}
       </div>
-      {role === 'student' && booking.status === 'approved' && <p className="muted">You pay the owner directly. See the room before you pay, and ask for a receipt.{booking.payments.length > 0 ? ' If a payment is missing here, message the owner.' : ' The owner records your payments here.'}</p>}
+      {role === 'student' && booking.can_pay_online && (
+        <div className="pay-online">
+          <button className="button button-primary" disabled={opening} onClick={() => void payOnline()}>{opening ? 'Opening Safepay…' : `Pay deposit online · ${money(Math.round(booking.security_deposit_snapshot))}`}</button>
+          <p className="muted"><strong>Test mode, no real money.</strong> Use only Safepay’s test cards, never your own.</p>
+        </div>
+      )}
+      {role === 'student' && booking.status === 'approved' && <p className="muted">{booking.can_pay_online ? 'Or pay' : paidOnline ? 'You pay your rent to' : 'You pay'} the owner directly. See the room before you pay, and ask for a receipt.{booking.payments.length > 0 ? ' If a payment is missing here, message the owner.' : ' The owner records your payments here.'}</p>}
       {role !== 'student' && booking.payments.length === 0 && <p className="muted">No payments recorded yet.</p>}
       {booking.payments.length > 0 && <ul className="payment-list">{booking.payments.map((payment) => (
         <li key={payment.id} className={payment.is_removed ? 'payment-removed' : undefined}>
           <div>
             <strong>{payment.kind === 'rent' ? 'Rent' : 'Deposit'} · {money(payment.amount)}</strong>
-            <span>{longDate(payment.paid_on)} · {paymentMethods[payment.method]}{payment.is_removed && ' · Removed by the owner'}</span>
+            <span>{longDate(payment.paid_on)} · {payment.method === 'online' ? 'Paid online (test)' : paymentMethods[payment.method]}{payment.is_removed && ' · Removed by the owner'}</span>
             {payment.question && <p className="review-note">{role === 'student' ? 'You said this is wrong' : 'The student says this is wrong'}: {payment.question}</p>}
           </div>
-          {!payment.is_removed && role === 'owner' && <button className="text-button danger-text" onClick={() => remove(payment)}>Remove</button>}
-          {!payment.is_removed && role === 'student' && (payment.question
+          {!payment.is_removed && payment.method !== 'online' && role === 'owner' && <button className="text-button danger-text" onClick={() => remove(payment)}>Remove</button>}
+          {!payment.is_removed && payment.method !== 'online' && role === 'student' && (payment.question
             ? <button className="text-button" onClick={() => void run(() => api.withdrawPaymentQuestion(session.token, booking.id, payment.id), 'Marked as correct.')}>It’s correct now</button>
             : <button className="text-button" onClick={() => question(payment)}>This is wrong</button>)}
         </li>

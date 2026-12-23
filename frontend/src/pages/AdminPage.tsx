@@ -11,6 +11,10 @@ import { ReportsPanel } from '../components/ReportsPanel'
 import { countedTotal, messageOf, money } from '../format'
 import { useReload } from '../use-reload'
 
+function paidOnline(booking: Booking) {
+  return booking.payments.filter((payment) => payment.method === 'online').reduce((sum, payment) => sum + payment.amount, 0)
+}
+
 export function AdminPage({ session }: { session: Session }) {
   const { setLoading, showError, showNotice, clearError, openListing } = useApp()
   const [pendingListings, setPendingListings] = useState<Listing[]>([])
@@ -111,7 +115,8 @@ export function AdminPage({ session }: { session: Session }) {
         {bookings.some((booking) => booking.payments.length > 0) && <>
           <dl className="booking-meta payment-totals">
             <div><dt>Rent received by owners</dt><dd>{total((booking) => countedTotal(booking, 'rent'))}</dd></div>
-            <div><dt>Deposits received by owners</dt><dd>{total((booking) => countedTotal(booking, 'deposit'))}</dd></div>
+            <div><dt>Deposits received by owners</dt><dd>{total((booking) => countedTotal(booking, 'deposit') - paidOnline(booking))}</dd></div>
+            {bookings.some((booking) => paidOnline(booking) > 0) && <div><dt>Deposits paid online (test)</dt><dd>{total(paidOnline)}</dd></div>}
             <div><dt>Commission estimate</dt><dd>{total((booking) => booking.commission_is_due ? booking.commission_amount_snapshot ?? 0 : 0)}</dd></div>
             <div><dt>Questioned payments</dt><dd>{questioned}</dd></div>
           </dl>

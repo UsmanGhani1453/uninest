@@ -8,6 +8,8 @@ def unsafe_settings(settings: Settings) -> list[str]:
         return problems
     if len(settings.JWT_SECRET) < 32 or settings.JWT_SECRET.startswith("replace-this"):
         problems.append("JWT_SECRET must be a random value of at least 32 characters.")
+    if settings.SAFEPAY_PUBLIC_KEY or settings.SAFEPAY_SECRET_KEY:
+        problems.append("Online payments only work in test mode, with pretend money. Remove the SAFEPAY keys.")
     if settings.ENVIRONMENT != "production":
         return problems
 

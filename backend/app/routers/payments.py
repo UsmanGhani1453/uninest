@@ -1,6 +1,6 @@
-"""Owners record what students paid them directly. No money passes through UniNest."""
+"""Owners record what students paid them directly. Deposits paid online are in online_payments.py."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,11 +14,10 @@ from app.models.payment import Payment
 from app.models.user import User
 from app.routers.bookings import admin_user_ids
 from app.schemas.payment import PaymentCreate, PaymentQuestion
-from app.services.payments import payment_dict
+from app.services.payments import PAKISTAN, payment_dict
 
 router = APIRouter(prefix="/bookings/{booking_id}/payments", tags=["payments"])
 
-PAKISTAN = timezone(timedelta(hours=5))
 # Catches a mistyped year.
 OLDEST = timedelta(days=365)
 MAX_PER_BOOKING = 100
