@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, api } from '../api/client'
 import type { Listing } from '../api/client'
@@ -40,6 +40,15 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
   const { session, loading, setLoading, showError, showNotice, clearError, goTo, openMessages } = useApp()
   const [listing, setListing] = useState<Listing | null>(initialListing)
   const [missing, setMissing] = useState(false)
+  // The bottom bar only leads to the booking card. Beside the card it would look like a second, broken
+  // button, and cover the field that the browser asks to fill in.
+  const [cardOnScreen, setCardOnScreen] = useState(false)
+  const bookingCard = useCallback((card: HTMLElement | null) => {
+    if (!card) return
+    const observer = new IntersectionObserver(([entry]) => setCardOnScreen(entry.isIntersecting))
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     if (listing) return
@@ -160,7 +169,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           )}
           {!isSample && <ListingReviews listing={listing} />}
         </article>
-        <aside className="booking-card" id="booking-card">
+        <aside className="booking-card" id="booking-card" ref={bookingCard}>
           <p className="booking-card-price"><strong>{money(listing.rent_per_month)}</strong> / seat / month</p>
           {listing.security_deposit > 0 && <p className="booking-card-deposit">{money(listing.security_deposit)} security deposit</p>}
           {isSample
@@ -188,7 +197,7 @@ export function ListingDetailPage({ listingId, initialListing }: { listingId: st
           {!isSample && <p className="booking-note">You won’t be charged. The owner reviews your request, and UniNest assigns the first free seat once it’s approved. You’ll then see the owner’s contact details.</p>}
         </aside>
       </div>
-      {!preview && !isSample && <div className="mobile-booking-bar">
+      {!preview && !isSample && !cardOnScreen && <div className="mobile-booking-bar">
         <p><strong>{money(listing.rent_per_month)}</strong><span>per seat / month</span></p>
         <button className="button button-primary" onClick={() => document.getElementById('booking-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Request a seat</button>
       </div>}
