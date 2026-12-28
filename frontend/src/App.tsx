@@ -75,7 +75,10 @@ function App() {
   })
   const page = route.page
 
+  const [joinAsOwner, setJoinAsOwner] = useState(false)
+
   const goTo = useCallback((nextPage: Exclude<Page, 'detail'>) => {
+    setJoinAsOwner(false)
     setError('')
     setNotice('')
     setSelectedListing(null)
@@ -83,6 +86,11 @@ function App() {
     setOpenedPage(null)
     navigate({ page: nextPage })
   }, [navigate])
+
+  const listProperty = useCallback(() => {
+    goTo('auth')
+    setJoinAsOwner(true)
+  }, [goTo])
 
   const openListing = useCallback((listing: Listing) => {
     setError('')
@@ -176,13 +184,14 @@ function App() {
     showNotice: setNotice,
     clearError,
     goTo,
+    listProperty,
     openListing,
     openMessages,
     unreadMessages,
     setUnreadMessages,
     savedIds,
     toggleSaved,
-  }), [session, loading, clearError, goTo, openListing, openMessages, unreadMessages, savedIds, toggleSaved])
+  }), [session, loading, clearError, goTo, listProperty, openListing, openMessages, unreadMessages, savedIds, toggleSaved])
 
   return (
     <AppContext value={actions}>
@@ -214,7 +223,7 @@ function App() {
               initialListing={selectedListing?.id === route.listingId ? selectedListing : null}
             />
           )}
-          {page === 'auth' && <AuthPage onSignedIn={signIn} />}
+          {page === 'auth' && <AuthPage key={String(joinAsOwner)} joinAsOwner={joinAsOwner} onSignedIn={signIn} />}
           {page === 'owner' && session?.user.role === 'owner' && (
             <OwnerDashboard session={session} draft={listingDraft} onDraftChange={setListingDraft} />
           )}
@@ -236,7 +245,7 @@ function App() {
         <footer className="site-footer">
           <div className="site-footer-inner">
             <Brand onClick={() => goTo('browse')} />
-            <span>Verified student housing in Lahore</span>
+            <span>Student rooms in Lahore</span>
             <span>No payments are taken online</span>
           </div>
         </footer>

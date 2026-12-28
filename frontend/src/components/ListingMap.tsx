@@ -161,7 +161,7 @@ export default function ListingMap(props: ListingMapProps) {
             <span className="listing-type">{selected.accommodation_type} · {selected.area}</span>
             <button className="listing-title" onClick={() => props.onOpen(selected)}>{selected.title}</button>
             <div className="listing-card-bottom">
-              <p className="listing-price"><strong>{money(selected.rent_per_month)}</strong> / seat / month</p>
+              <p className="listing-price"><strong>{money(selected.rent_per_month)}</strong> a month per seat</p>
               <RatingBadge listing={selected} />
             </div>
           </div>

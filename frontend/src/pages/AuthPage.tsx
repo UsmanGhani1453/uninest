@@ -6,10 +6,10 @@ import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { messageOf } from '../format'
 
-export function AuthPage({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
+export function AuthPage({ joinAsOwner, onSignedIn }: { joinAsOwner: boolean; onSignedIn: (session: Session) => void }) {
   const { loading, setLoading, showError, clearError, goTo } = useApp()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [role, setRole] = useState<'student' | 'owner'>('student')
+  const [mode, setMode] = useState<'login' | 'register'>(joinAsOwner ? 'register' : 'login')
+  const [role, setRole] = useState<'student' | 'owner'>(joinAsOwner ? 'owner' : 'student')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

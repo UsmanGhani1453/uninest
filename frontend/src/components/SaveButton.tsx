@@ -1,5 +1,6 @@
 import type { Listing } from '../api/client'
 import { useApp } from '../app-context'
+import { flyToSaved } from '../motion'
 import { Icon } from './Icon'
 
 /** Lets students keep a place for later. Signed-out visitors are asked to sign in; owners and admins don't see it, and samples can't be saved. */
@@ -18,7 +19,13 @@ export function SaveButton({ listing, long = false }: { listing: Listing; long?:
       title={saved ? 'Remove from saved places' : 'Save this place'}
       // Until the saved places have loaded, a click couldn't know whether to add or remove.
       disabled={session !== null && savedIds === null}
-      onClick={() => toggleSaved(listing)}
+      onClick={(event) => {
+        if (savedIds && !saved) {
+          const card = event.currentTarget.closest('.listing-card')
+          flyToSaved(card ? card.querySelector<HTMLImageElement>('.listing-image img') : document.querySelector<HTMLImageElement>('.photo-grid img'))
+        }
+        toggleSaved(listing)
+      }}
     >
       <Icon name="heart" size={long ? 16 : 20} />
       {long && label}

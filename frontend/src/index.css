@@ -1,29 +1,32 @@
 :root {
   --bg: #ffffff;
-  --bg-subtle: #f6f7f9;
-  --bg-muted: #eef0f3;
-  --text: #1a1d21;
-  --text-secondary: #555c66;
-  --text-tertiary: #6b7280;
-  --border: #e4e7ec;
-  --border-strong: #cfd4dc;
+  --bg-subtle: #f3f8ff;
+  --bg-muted: #e8f1ff;
+  --text: #16243a;
+  --text-body: #33435c;
+  --text-secondary: #52627a;
+  --text-tertiary: #5f6f87;
+  --border: #c9dcf7;
+  --border-strong: #a9c4ec;
   --accent: #1f5fbf;
   --accent-hover: #174b98;
-  --accent-soft: #eaf1fb;
+  --accent-soft: #dcebff;
   --accent-text: #174b98;
+  --sun: #ffb81c;
+  --sun-soft: #fff1cc;
   --success: #116a43;
   --success-soft: #e6f5ec;
   --warning: #7a4d00;
-  --warning-soft: #fdf2d8;
+  --warning-soft: #fff1cc;
   --danger: #b42318;
   --danger-soft: #fdecea;
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%);
-  --shadow: 0 1px 3px rgb(16 24 40 / 8%), 0 4px 12px rgb(16 24 40 / 6%);
-  --shadow-lg: 0 12px 32px rgb(16 24 40 / 14%);
-  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --shadow-sm: 0 1px 3px rgb(18 58 122 / 10%);
+  --shadow: 0 2px 12px rgb(18 58 122 / 12%);
+  --shadow-lg: 0 18px 50px rgb(18 58 122 / 18%);
+  --sans: 'Ubuntu', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.5;
@@ -90,6 +93,8 @@ select:focus-visible {
   *, *::before, *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
 }

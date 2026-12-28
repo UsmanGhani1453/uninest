@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { api } from '../api/client'
+import { api, listingImageUrl } from '../api/client'
 import type { Listing, University } from '../api/client'
 import { useApp } from '../app-context'
 import { Icon } from '../components/Icon'
 import { ListingCard } from '../components/ListingCard'
 import { SearchControls } from '../components/SearchControls'
 import { messageOf, plural } from '../format'
-import { emptySearch, extraFilterCount, hasFilters, searchParams } from '../search'
+import { growPhoto } from '../motion'
+import { digitsOnly, emptySearch, extraFilterCount, hasFilters, searchParams } from '../search'
 import type { SearchFilters } from '../search'
 
 // The map library is large, so it loads only when the map view is opened.
@@ -23,11 +24,6 @@ async function fetchPage(filters: SearchFilters, skip: number) {
   return { items: result.slice(0, PAGE_SIZE), hasMore: result.length > PAGE_SIZE }
 }
 
-/** Budget fields keep digits only, so "15,000" becomes 15000 instead of an error. */
-function digitsOnly(value: string) {
-  return value.replace(/\D/g, '')
-}
-
 type BrowsePageProps = {
   search: SearchFilters
   onSearchChange: (search: SearchFilters) => void
@@ -37,11 +33,33 @@ type BrowsePageProps = {
 }
 
 const DISTANCES = ['2', '5', '10']
+// One tap for the busiest campuses; the list in the search box has all of them.
+const CHIPS = ['PU New Campus', 'UMT', 'UCP', 'UOL', 'LUMS', 'GCU', 'FCCU', 'UET']
+
+// Kept from the first results, so searching or coming back doesn't change the photos at the top.
+let heroPlaces: Listing[] = []
+
+function HeroPhotos({ loading }: { loading: boolean }) {
+  const { openListing } = useApp()
+  if (heroPlaces.length === 0) {
+    return loading ? <div className="hero-photos" aria-hidden="true"><div className="hero-photo" /><div className="hero-photo" /><div className="hero-photo" /></div> : null
+  }
+  return (
+    <div className="hero-photos">
+      {heroPlaces.map((listing) => (
+        <button key={listing.id} className="hero-photo" aria-label={`View ${listing.title}`} onClick={(event) => growPhoto(event.currentTarget, () => openListing(listing))}>
+          <img src={listingImageUrl(listing.image_urls[0])} alt="" />
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearch }: BrowsePageProps) {
-  const { loading, setLoading, showError, openListing } = useApp()
+  const { session, loading, setLoading, showError, goTo, listProperty, openListing } = useApp()
   const [listings, setListings] = useState<Listing[]>([])
   const [hasMore, setHasMore] = useState(false)
+  const [loadedOnce, setLoadedOnce] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [universities, setUniversities] = useState<University[]>([])
 
@@ -55,6 +73,8 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
   }, [])
 
   const campus = universities.find((university) => university.name === appliedSearch.near) ?? null
+  const chips = universities.filter((university) => CHIPS.includes(university.short) || university.name === search.near)
+  const resultsRef = useRef<HTMLElement>(null)
 
   // The search currently on screen, so "Show more" can tell if it changed while loading.
   const currentSearch = useRef(appliedSearch)
@@ -67,6 +87,11 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
     const next = { ...search, ...change }
     onSearchChange(next)
     onApplySearch(next)
+  }
+
+  /** Runs the search for what was typed, unless nothing changed since the last one. */
+  function applyTyped() {
+    if (String(searchParams(search)) !== String(searchParams(appliedSearch))) onApplySearch()
   }
 
   function changeCampus(near: string) {
@@ -95,6 +120,7 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
       setLoading(true)
       try {
         const page = await fetchPage(appliedSearch, 0)
+        if (heroPlaces.length === 0) heroPlaces = page.items.filter((listing) => listing.image_urls.length > 0).slice(0, 3)
         if (active) {
           setListings(page.items)
           setHasMore(page.hasMore)
@@ -102,7 +128,10 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
       } catch (error) {
         if (active) showError(messageOf(error, 'Unable to load this page.'))
       } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+          setLoadedOnce(true)
+        }
       }
     }
     void load()
@@ -130,76 +159,54 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
     <>
       <section className="hero-section">
         <div className="hero-inner">
-          <h1>Student housing in Lahore</h1>
-          <p>Verified hostels, apartments and rooms near your campus.</p>
-          <form className="search-bar" role="search" onSubmit={(event) => { event.preventDefault(); onApplySearch() }}>
-            <label className="search-field search-keyword">
-              <span>Search</span>
-              <input value={search.q} onChange={(event) => onSearchChange({ ...search, q: event.target.value })} placeholder="University, place or keyword" />
-            </label>
-            <label className="search-field">
-              <span>Area</span>
-              <input value={search.area} onChange={(event) => onSearchChange({ ...search, area: event.target.value })} placeholder="Johar Town" />
-            </label>
-            <div className="search-field">
-              <span id="budget-label">Budget per seat</span>
-              <div className="budget-inputs" role="group" aria-labelledby="budget-label">
-                <input inputMode="numeric" value={search.min_rent} onChange={(event) => onSearchChange({ ...search, min_rent: digitsOnly(event.target.value) })} placeholder="Min" aria-label="Minimum monthly rent" />
-                <span aria-hidden="true">–</span>
-                <input inputMode="numeric" value={search.max_rent} onChange={(event) => onSearchChange({ ...search, max_rent: digitsOnly(event.target.value) })} placeholder="Max" aria-label="Maximum monthly rent" />
-              </div>
-            </div>
-            <label className="search-field">
-              <span>Type</span>
-              <select value={search.type} onChange={(event) => onSearchChange({ ...search, type: event.target.value })}>
-                <option value="">Any type</option>
-                <option value="hostel">Hostel</option>
-                <option value="apartment">Apartment</option>
-                <option value="room">Room</option>
-              </select>
-            </label>
-            <button className="search-submit" type="submit" aria-label="Search places"><Icon name="search" size={20} /><span>Search</span></button>
-          </form>
-          <div className="near-row">
-            <label className="near-field">
-              <Icon name="school" size={18} />
-              <span className="visually-hidden">Near university</span>
-              <select value={search.near} onChange={(event) => changeCampus(event.target.value)}>
-                <option value="">Near my university…</option>
-                {universities.map((university) => <option key={university.name} value={university.name}>{university.name} ({university.short})</option>)}
-              </select>
-            </label>
-            {search.near && (
-              <label className="near-field">
-                <span className="visually-hidden">Distance from campus</span>
-                <select value={search.within_km} onChange={(event) => applyNow({ within_km: event.target.value })}>
-                  <option value="">Any distance</option>
-                  {DISTANCES.map((km) => <option key={km} value={km}>Within {km} km</option>)}
+          <div className="hero-text">
+            <h1><span>Find a room near your university</span></h1>
+            <p>Hostels, flats and rooms for students in Lahore. See the rent, ask for a seat and message the owner in one place.</p>
+            <form className="hero-search" role="search" onSubmit={(event) => { event.preventDefault(); applyTyped(); resultsRef.current?.scrollIntoView({ behavior: 'smooth' }) }}>
+              <label className="hero-field">
+                <span>I study at</span>
+                <select value={search.near} onChange={(event) => changeCampus(event.target.value)}>
+                  <option value="">Any university</option>
+                  {universities.map((university) => <option key={university.name} value={university.name}>{university.name} ({university.short})</option>)}
                 </select>
               </label>
-            )}
+              <label className="hero-field">
+                <span>I can pay a month</span>
+                <input inputMode="numeric" value={search.max_rent} onChange={(event) => onSearchChange({ ...search, max_rent: digitsOnly(event.target.value) })} placeholder="Any rent" />
+              </label>
+              <button className="button button-primary button-large">Find places</button>
+            </form>
           </div>
-          <ul className="trust-row">
-            <li><Icon name="shield" size={16} /> Every listing reviewed</li>
-            <li><Icon name="school" size={16} /> Near major campuses</li>
-            <li><Icon name="check" size={16} /> No online booking fees</li>
-          </ul>
+          <HeroPhotos loading={!loadedOnce} />
         </div>
       </section>
 
-      <section className="content-section listings-section" aria-labelledby="results-title">
+      <section className="content-section listings-section" aria-labelledby="results-title" ref={resultsRef}>
         <div className="section-heading">
           <div className="results-title">
-            <h2 id="results-title">{campus ? `Places near ${campus.short}` : 'Places to stay'}</h2>
-            {!loading && <span className="result-count">{hasMore ? `${listings.length}+ places` : plural(listings.length, 'place')}</span>}
+            <h2 id="results-title">{campus ? `Places near ${campus.short}` : 'Places for students'}</h2>
+            {loadedOnce && !loading && <span className="result-count">{hasMore ? `${listings.length}+ places` : plural(listings.length, 'place')}</span>}
           </div>
-          {campus && <button className="text-button clear-near" onClick={() => changeCampus('')}>Clear university</button>}
           <div className="view-switch" role="group" aria-label="Show results as">
             <button aria-pressed={view === 'list'} onClick={() => changeView('list')}><Icon name="list" size={16} /> List</button>
             <button aria-pressed={view === 'map'} onClick={() => changeView('map')}><Icon name="map" size={16} /> Map</button>
           </div>
         </div>
-        <SearchControls filters={search} onChange={applyNow} />
+        {listings.length > 0 && listings.every((listing) => listing.is_sample) && <p className="sample-note">These are samples that show how a listing looks. They are not real places to rent.</p>}
+        <div className="campus-chips" role="group" aria-label="University">
+          <button className="campus-chip" aria-pressed={!search.near} onClick={() => changeCampus('')}>All universities</button>
+          {chips.map((university) => <button key={university.name} className="campus-chip" aria-pressed={search.near === university.name} title={university.name} onClick={() => changeCampus(university.name)}>{university.short}</button>)}
+          {search.near && (
+            <label className="near-field">
+              <span className="visually-hidden">Distance from campus</span>
+              <select value={search.within_km} onChange={(event) => applyNow({ within_km: event.target.value })}>
+                <option value="">Any distance</option>
+                {DISTANCES.map((km) => <option key={km} value={km}>Within {km} km</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        <SearchControls filters={search} onType={(change) => onSearchChange({ ...search, ...change })} onApply={applyTyped} onChange={applyNow} />
         {showMap && <>
           <Suspense fallback={<div className="listing-map listing-map-browse map-loading" />}>
             <ListingMap variant="browse" listings={listings} onOpen={openListing} campus={campus} />
@@ -210,9 +217,12 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
           </p>
         </>}
         {campus && listings.length > 0 && <p className="map-note near-note">{appliedSearch.sort ? 'Distances are' : 'Nearest first,'} measured in a straight line from {campus.name} to each building, or to the centre of its area if the owner hasn’t pinned it. Places we can’t map aren’t included.</p>}
-        {!showMap && (listings.length === 0 && !loading
+        {!loadedOnce && <div className="listing-grid listing-grid-lead" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => (
+          <div className="listing-card card-loading" key={index}><div className="listing-image" /><div className="bar" /><div className="bar" /></div>
+        ))}</div>}
+        {loadedOnce && !showMap && (listings.length === 0 && !loading
           ? <div className="empty-state"><div className="empty-icon"><Icon name="search" size={24} /></div><h3>No places match your search</h3><p>{extraFilterCount(appliedSearch) > 0 ? 'Try removing a filter or two.' : campus ? `Try a wider distance from ${campus.short}, or a different budget.` : 'Try a different area or a wider budget.'}</p>{hasFilters(appliedSearch) && <button className="button button-secondary" onClick={() => applyNow(emptySearch)}>Clear all filters</button>}</div>
-          : <div className="listing-grid">{listings.map((listing) => (
+          : <div className="listing-grid listing-grid-lead">{listings.map((listing) => (
             <ListingCard key={listing.id} listing={listing} campus={campus} />
           ))}</div>)}
         {hasMore && (
@@ -223,6 +233,33 @@ export function BrowsePage({ search, onSearchChange, appliedSearch, onApplySearc
           </div>
         )}
       </section>
+
+      <section className="how-band" aria-labelledby="how-title">
+        <div className="band-inner">
+          <div>
+            <h2 id="how-title">From first look to moving in</h2>
+            <p>You can message an owner without showing your phone number or email.</p>
+          </div>
+          <ol className="how-steps">
+            <li><div><h3>Find a place you like</h3><p>Search by university, area and rent, and see the photos and rooms.</p></div></li>
+            <li><div><h3>Request a seat</h3><p>Choose the date you want to move in and how long you want to stay.</p></div></li>
+            <li><div><h3>The owner answers</h3><p>When they approve, you get a seat and see their phone number and email. A request with no answer closes by itself after 7 days.</p></div></li>
+            <li><div><h3>Pay the owner directly</h3><p>UniNest does not take your rent. The owner can record your payments so you both see them.</p></div></li>
+          </ol>
+        </div>
+      </section>
+
+      {(!session || session.user.role === 'owner') && (
+        <section className="owner-band" aria-labelledby="owner-title">
+          <div className="band-inner">
+            <div>
+              <h2 id="owner-title">Have rooms to rent to students?</h2>
+              <p>Add your photos, rooms and rent. We check each listing before students see it. Listing is free at the moment.</p>
+            </div>
+            <button className="button button-dark button-large" onClick={() => session ? goTo('owner') : listProperty()}>List your property</button>
+          </div>
+        </section>
+      )}
     </>
   )
 }

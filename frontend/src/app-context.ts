@@ -22,6 +22,8 @@ export type AppActions = {
   showError: (message: string) => void
   showNotice: (message: string) => void
   clearError: () => void
+  /** Opens the sign-up form with "Property owner" already picked. */
+  listProperty: () => void
   goTo: (page: Exclude<Page, 'detail'>) => void
   openListing: (listing: Listing) => void
   openMessages: (target: MessageTarget) => void

@@ -1,0 +1,183 @@
+/* Movement in the style of HAAK Shop. index.css switches it off for people who ask for less motion. */
+
+:root {
+  --glide: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes rise-from-line { from { transform: translateY(105%); } }
+@keyframes appear { from { opacity: 0; transform: scale(0.94); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes shimmer { to { background-position: 0 0; } }
+/* The shine, shake and wiggle are adapted from CSS Animation Snippets
+   (MIT, copyright 2026 aidenleads, github.com/aidenleads/css-animation-snippets). */
+@keyframes wiggle { 20% { transform: rotate(-14deg); } 40% { transform: rotate(11deg); } 60% { transform: rotate(-7deg); } 80% { transform: rotate(4deg); } }
+@keyframes shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(3px); } 30%, 50%, 70% { transform: translateX(-6px); } 40%, 60% { transform: translateX(6px); } }
+
+/* ---------- Header: out of the way while reading down, back on scrolling up ---------- */
+
+.topbar {
+  transition: transform 450ms var(--glide);
+  view-transition-name: topbar;
+}
+
+.topbar.tucked:not(:focus-within, :has([aria-expanded='true'])) {
+  transform: translateY(-101%);
+}
+
+.notification-panel {
+  animation: drop-in 300ms var(--glide);
+}
+
+.bell {
+  display: grid;
+  transform-origin: 50% 15%;
+}
+
+.bell.wiggle {
+  animation: wiggle 700ms ease-in-out 550ms backwards;
+}
+
+/* ---------- Home ---------- */
+
+/* The padding leaves room for letters such as "y" below the line. */
+.hero-text h1 {
+  margin-bottom: -0.2em;
+  padding-bottom: 0.2em;
+  overflow: hidden;
+}
+
+.hero-text h1 span {
+  display: block;
+  animation: rise-from-line 1s var(--glide) backwards;
+}
+
+.hero-text > :not(h1) {
+  animation: rise 800ms var(--glide) 120ms backwards;
+}
+
+.hero-text > .hero-search { animation-delay: 200ms; }
+
+.hero-photo img {
+  animation: fade-in 700ms ease backwards;
+  transition: transform 900ms var(--glide);
+}
+
+.hero-photo:nth-child(2) img { animation-delay: 200ms; }
+.hero-photo:nth-child(3) img { animation-delay: 400ms; }
+
+@media (hover: hover) {
+  .hero-photo:hover img {
+    transform: scale(1.04);
+  }
+}
+
+/* ---------- Listings ---------- */
+
+.listing-image img {
+  transition: transform 900ms var(--glide);
+}
+
+@media (hover: hover) {
+  .listing-card:hover .listing-image img {
+    transform: scale(1.06);
+  }
+}
+
+.card-loading .listing-image,
+.card-loading .bar {
+  background: linear-gradient(100deg, var(--bg-muted) 40%, #f8fbff 50%, var(--bg-muted) 60%) 100% 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.card-loading .listing-image {
+  cursor: default;
+}
+
+.card-loading .bar {
+  height: 16px;
+  border-radius: 6px;
+}
+
+.card-loading .bar + .bar {
+  width: 60%;
+}
+
+.save-button .icon {
+  transition: transform 500ms cubic-bezier(0.34, 1.8, 0.64, 1);
+}
+
+.save-button:active .icon {
+  transform: scale(0.7);
+}
+
+.flying-photo {
+  position: fixed;
+  z-index: 50;
+  border-radius: var(--radius);
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* The photo on the card grows into this one. */
+.photo-grid > button:first-child {
+  view-transition-name: listing-photo;
+}
+
+::view-transition-group(listing-photo) {
+  animation-duration: 600ms;
+  animation-timing-function: var(--glide);
+}
+
+::view-transition-old(listing-photo),
+::view-transition-new(listing-photo) {
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-group(topbar) {
+  z-index: 1;
+}
+
+/* ---------- Buttons, messages and dialogs ---------- */
+
+.button-primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.button-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -80%;
+  width: 50%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 28%), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+}
+
+.button-primary:is(:hover, :focus-visible):not(:disabled)::after {
+  left: 130%;
+  transition: left 900ms ease;
+}
+
+.alert {
+  animation: drop-in 400ms var(--glide);
+}
+
+.alert-error {
+  animation: shake 600ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.welcome-dialog[open],
+.photo-viewer[open] {
+  animation: appear 450ms var(--glide);
+}
+
+.welcome-dialog::backdrop,
+.photo-viewer::backdrop {
+  animation: fade-in 300ms ease;
+}

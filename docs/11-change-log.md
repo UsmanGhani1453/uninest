@@ -11,6 +11,19 @@ UniNest's requirements may evolve during development. Use this log to record mea
 - Fixed the admin review blank-page issue by aligning the pending-listings API response with the fields rendered by the admin dashboard.
 - Validation: backend integration tests, frontend production build, and frontend lint pass. Payment processing and reservation conflict prevention remain out of scope.
 
+## New look — 2026-12-28
+
+- The site has a brighter look: sky blue, blue and marigold, with the Ubuntu font from Google Fonts. The colours are at the top of `frontend/src/index.css`.
+- The home page opens with a short search (university and highest rent) beside photos of three places. Below the results it explains how booking works, and invites owners to list. Keyword search, area, lowest rent and type moved next to the results, the last three under "Filters".
+- The listing page starts with the photos, and the booking box overlaps them. Signed-out visitors also see "Message the owner", which leads to sign-in.
+- "List your property" opens the sign-up form with "Property owner" already picked.
+
+## Animations — 2026-12-28
+
+- The site now moves in the style of HAAK Shop. The photo on a card grows into the big one on the listing page, cards and sections rise as they scroll into view, saving a place sends its photo to "Saved", and the header hides while scrolling down.
+- Smaller touches: button shine, a wiggling bell for new notifications, shaking error messages, and grey placeholders while places load.
+- It uses `frontend/src/motion.ts` and `frontend/src/motion.css`, with no added packages. People whose device asks for less motion get the site without it.
+
 ## Online deposits in test mode — 2026-12-23
 
 - On the practice site, a student can pay the deposit of an approved booking on Safepay's test page. No real money moves, and it is off on the live site: staging and production refuse to start with Safepay keys.

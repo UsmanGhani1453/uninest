@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Booking } from '../api/client'
 import { useApp } from '../app-context'
 import { dateAndTime, localDateString, money } from '../format'
+import { rise } from '../motion'
 import { Avatar } from './Avatar'
 import { BookingPayments } from './BookingPayments'
 import { Icon } from './Icon'
@@ -20,7 +21,7 @@ export function BookingCard({ booking, onChange, onReload, ownerView = false }: 
   const canReview = !ownerView && booking.status === 'approved' && booking.move_in_date <= localDateString() && booking.listing_title !== null
 
   return (
-    <article className="booking-item">
+    <article className="booking-item" ref={rise}>
       <div className="booking-item-header">
         <div><h3>{booking.listing_title ?? 'Removed listing'}</h3><span className="booking-ref">Request #{booking.id.slice(-6).toUpperCase()}</span></div>
         <span className={`status-pill status-${booking.status}`}>{booking.status[0].toUpperCase() + booking.status.slice(1)}</span>

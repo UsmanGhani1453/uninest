@@ -61,6 +61,11 @@ export function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
+/** "Apartment in Gulberg" */
+export function placeKind(listing: { accommodation_type: string; area: string }) {
+  return `${listing.accommodation_type[0].toUpperCase()}${listing.accommodation_type.slice(1)} in ${listing.area}`
+}
+
 /** "650 m", "2.6 km". */
 export function distance(metres: number) {
   return metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`

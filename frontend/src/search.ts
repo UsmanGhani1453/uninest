@@ -32,9 +32,9 @@ export const AMENITY_FILTERS = [
 ]
 
 /** The filters behind the "Filters" button, all cleared. */
-export const noExtraFilters = { room: '', min_rating: '', amenities: [] } satisfies Partial<SearchFilters>
+export const noExtraFilters = { type: '', area: '', min_rent: '', room: '', min_rating: '', amenities: [] } satisfies Partial<SearchFilters>
 
-export const emptySearch: SearchFilters = { q: '', area: '', min_rent: '', max_rent: '', type: '', near: '', within_km: '', ...noExtraFilters, sort: '' }
+export const emptySearch: SearchFilters = { q: '', max_rent: '', near: '', within_km: '', ...noExtraFilters, sort: '' }
 
 export function searchParams(filters: SearchFilters) {
   const params = new URLSearchParams()
@@ -54,9 +54,14 @@ export function searchParams(filters: SearchFilters) {
   return params
 }
 
+/** Rent fields keep digits only, so "15,000" becomes 15000 instead of an error. */
+export function digitsOnly(value: string) {
+  return value.replace(/\D/g, '')
+}
+
 /** How many filters behind the "Filters" button are on. */
 export function extraFilterCount(filters: SearchFilters) {
-  return Number(filters.room !== '') + Number(filters.min_rating !== '') + filters.amenities.length
+  return [filters.type, filters.area.trim(), filters.min_rent, filters.room].filter(Boolean).length + Number(filters.min_rating !== '') + filters.amenities.length
 }
 
 /** Whether anything narrows the results; sorting doesn't. */

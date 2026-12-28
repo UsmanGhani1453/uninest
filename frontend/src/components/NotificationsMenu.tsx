@@ -75,7 +75,8 @@ export function NotificationsMenu({ session }: { session: Session }) {
         aria-controls="notification-panel"
         onClick={() => setOpen((isOpen) => !isOpen)}
       >
-        <Icon name="bell" size={20} />
+        {/* A new notification remounts the bell, which makes it wiggle. */}
+        <span key={notifications[0]?.id} className={unreadCount > 0 ? 'bell wiggle' : 'bell'}><Icon name="bell" size={20} /></span>
         {unreadCount > 0 && <span className="notification-count" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
       </button>
       {open && <section className="notification-panel" id="notification-panel" aria-label="Notifications">
